@@ -24,6 +24,7 @@ import dmd.globals;
 import dmd.init;
 import dmd.location;
 import dmd.mtype;
+import dmd.root.array : peekSlice;
 import dmd.statement;
 import dmd.tokens;
 import dmd.visitor;
@@ -205,6 +206,7 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
 
         const dstKind = ownershipOf(dst);
         auto srcVar = rootVariable(init);
+        auto directVar = asVariable(init);
         const srcKind = srcVar ? ownershipOf(srcVar) : Ownership.none;
         const callKind = callResultOwnership(init);
 
@@ -214,7 +216,11 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
             {
                 if (srcKind == Ownership.own)
                 {
-                    markMoved(srcVar, init.loc);
+                    if (directVar is srcVar)
+                        markMoved(srcVar, init.loc);
+                    else
+                        .error(dst.loc, "cannot move a view or field of `own` value `%s` into `own` variable `%s`; move the owned variable itself",
+                            srcVar.toChars(), dst.toChars());
                 }
                 else if (srcKind == Ownership.borrow)
                 {
@@ -334,7 +340,8 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
             return;
 
         const dstKind = ownershipOf(dst);
-        auto src = asVariable(e.e2);
+        auto src = rootVariable(e.e2);
+        auto directSrc = asVariable(e.e2);
         const srcKind = src ? ownershipOf(src) : Ownership.none;
         const callKind = callResultOwnership(e.e2);
 
@@ -344,7 +351,11 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
             {
                 if (srcKind == Ownership.own)
                 {
-                    markMoved(src, e.loc);
+                    if (directSrc is src)
+                        markMoved(src, e.loc);
+                    else
+                        .error(e.loc, "cannot move a view or field of `own` value `%s` into `own` variable `%s`; move the owned variable itself",
+                            src.toChars(), dst.toChars());
                 }
                 else if (srcKind == Ownership.borrow)
                 {
@@ -385,5 +396,176 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
         {
             .error(e.loc, "cannot assign a `borrow` result to plain variable `%s`; declare it `borrow`", dst.toChars());
         }
+    }
+
+    void checkArgument(VarDeclaration param, Expression arg, Loc callLoc)
+    {
+        const paramKind = ownershipOf(param);
+        auto src = rootVariable(arg);
+        auto directSrc = asVariable(arg);
+        const srcKind = src ? ownershipOf(src) : Ownership.none;
+        const callKind = callResultOwnership(arg);
+
+        if (paramKind == Ownership.own)
+        {
+            if (src)
+            {
+                if (srcKind == Ownership.own)
+                {
+                    if (directSrc is src)
+                        markMoved(src, callLoc);
+                    else
+                        .error(callLoc, "cannot move a view or field of `own` value `%s` into `own` parameter `%s`",
+                            src.toChars(), param.toChars());
+                }
+                else if (srcKind == Ownership.borrow)
+                {
+                    .error(callLoc, "cannot convert `borrow` value `%s` to `own` parameter `%s`",
+                        src.toChars(), param.toChars());
+                }
+                else
+                {
+                    .error(callLoc, "cannot pass non-own value `%s` to `own` parameter `%s`",
+                        src.toChars(), param.toChars());
+                }
+            }
+            else if (callKind == Ownership.borrow)
+            {
+                .error(callLoc, "cannot pass a `borrow` result to `own` parameter `%s`", param.toChars());
+            }
+            return;
+        }
+
+        if (paramKind == Ownership.borrow)
+        {
+            if (src)
+                return; // lvalues (own, borrow, or plain) can be borrowed
+            if (callKind == Ownership.own)
+                .error(callLoc, "cannot bind `borrow` parameter `%s` to a temporary `own` result", param.toChars());
+            return;
+        }
+
+        if (src)
+        {
+            if (srcKind == Ownership.own)
+            {
+                .error(callLoc, "cannot copy `own` value `%s` into non-own parameter `%s`; pass it as `borrow` or `own`",
+                    src.toChars(), param.toChars());
+            }
+        }
+        else if (callKind == Ownership.own)
+        {
+            .error(callLoc, "cannot pass an `own` result to non-own parameter `%s`", param.toChars());
+        }
+        else if (callKind == Ownership.borrow)
+        {
+            .error(callLoc, "cannot pass a `borrow` result to non-own parameter `%s`; declare the parameter `borrow`",
+                param.toChars());
+        }
+    }
+
+    override void visit(CallExp e)
+    {
+        if (e.e1)
+            e.e1.accept(this);
+        if (e.arguments)
+        {
+            foreach (arg; e.arguments.peekSlice())
+            {
+                if (arg)
+                    arg.accept(this);
+            }
+        }
+
+        auto f = e.f;
+        if (!f || !f.parameters || !e.arguments)
+            return;
+
+        auto args = e.arguments.peekSlice();
+        size_t n = args.length < f.parameters.length ? args.length : f.parameters.length;
+        foreach (i; 0 .. n)
+        {
+            auto param = (*f.parameters)[i];
+            if (param && args[i])
+                checkArgument(param, args[i], e.loc);
+        }
+    }
+
+    void checkReturn(ReturnStatement s)
+    {
+        if (!s.exp)
+            return;
+
+        auto retVar = rootVariable(s.exp);
+        auto directVar = asVariable(s.exp);
+        const retKind = retVar ? ownershipOf(retVar) : Ownership.none;
+        const callKind = callResultOwnership(s.exp);
+
+        if (returnOwnership == Ownership.own)
+        {
+            if (retKind == Ownership.borrow)
+            {
+                .error(s.loc, "cannot return `borrow` value `%s` as `own`", retVar.toChars());
+            }
+            else if (retKind == Ownership.own)
+            {
+                if (directVar is retVar)
+                    markMoved(retVar, s.loc);
+                else if (isLocalAutomatic(retVar))
+                    .error(s.loc, "cannot return a view or field of local `own` value `%s` as `own`; return the owned value itself",
+                        retVar.toChars());
+            }
+            else if (callKind == Ownership.borrow)
+            {
+                .error(s.loc, "cannot return a `borrow` result from an `own`-returning function");
+            }
+            return;
+        }
+
+        if (returnOwnership == Ownership.borrow)
+        {
+            if (retVar)
+            {
+                if (retKind == Ownership.own)
+                {
+                    .error(s.loc, "cannot return `own` value `%s` as `borrow`; return it as `own` or use a `borrow` parameter",
+                        retVar.toChars());
+                }
+                else if (isLocalAutomatic(retVar))
+                {
+                    .error(s.loc, "cannot return `borrow` of local variable `%s`; it does not outlive the function",
+                        retVar.toChars());
+                }
+            }
+            else if (callKind == Ownership.own)
+            {
+                .error(s.loc, "cannot return a temporary `own` result as `borrow`");
+            }
+            return;
+        }
+
+        if (retKind == Ownership.own)
+        {
+            .error(s.loc, "returning `own` value `%s` requires an `own` return type", retVar.toChars());
+        }
+        else if (retKind == Ownership.borrow)
+        {
+            .error(s.loc, "returning `borrow` value `%s` requires a `borrow` return type", retVar.toChars());
+        }
+        else if (callKind == Ownership.own)
+        {
+            .error(s.loc, "returning an `own` result requires an `own` return type");
+        }
+        else if (callKind == Ownership.borrow)
+        {
+            .error(s.loc, "returning a `borrow` result requires a `borrow` return type");
+        }
+    }
+
+    override void visit(ReturnStatement s)
+    {
+        if (s.exp)
+            s.exp.accept(this);
+        checkReturn(s);
     }
 }
