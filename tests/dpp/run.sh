@@ -13,6 +13,7 @@ for src in "$ROOT"/tests/dpp/*.d; do
     name=$(basename "$src")
     expected_error=$(sed -n 's/^\/\/ EXPECTED_ERROR: //p' "$src")
     expected_warning=$(sed -n 's/^\/\/ EXPECTED_WARNING: //p' "$src")
+    expected_no_warning=$(sed -n 's/^\/\/ EXPECTED_NO_WARNING: //p' "$src")
     flags=$(sed -n 's/^\/\/ FLAGS: //p' "$src")
     log="$TMP/$name.log"
 
@@ -48,6 +49,10 @@ for src in "$ROOT"/tests/dpp/*.d; do
     else
         if [ "$status" -ne 0 ]; then
             echo "FAIL $name: compilation failed"
+            cat "$log"
+            fail=1
+        elif [ -n "$expected_no_warning" ] && grep -F -- "$expected_no_warning" "$log" >/dev/null; then
+            echo "FAIL $name: unexpected warning: $expected_no_warning"
             cat "$log"
             fail=1
         else

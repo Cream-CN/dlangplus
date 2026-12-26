@@ -117,6 +117,11 @@ public:
     {
         if (sc.debug_)
             return false;
+        if (!global.params.dppLegacyD && dppHasUseGC(sc, f))
+        {
+            dppMarkUseGC(f);
+            return false;
+        }
         if (dppCheckNoGC(e.loc, msg))
         {
             err = !global.params.dppTransition;
@@ -436,6 +441,14 @@ extern (D) bool setGCCall(Scope* sc, FuncDeclaration fd, FuncDeclaration f)
     return sc.setGC(fd, fd.loc, null, f);
 }
 
+private __gshared bool[FuncDeclaration] dppFunctionsUsingGC;
+
+private void dppMarkUseGC(FuncDeclaration f)
+{
+    if (f)
+        dppFunctionsUsingGC[f] = true;
+}
+
 /**
  * Returns true if `sc` / `f` is explicitly inside a D++ `@usegc` context.
  */
@@ -502,7 +515,12 @@ extern (D) bool dppCallAllowsUseGC(FuncDeclaration callee, Scope* sc, Loc loc)
         return true;
 
     FuncDeclaration caller = sc ? sc.func : null;
-    if (dppHasUseGC(sc, caller) || dppIsRuntimeModule(caller))
+    if (dppHasUseGC(sc, caller))
+    {
+        dppMarkUseGC(caller);
+        return true;
+    }
+    if (dppIsRuntimeModule(caller))
         return true;
 
     if (global.params.dppTransition)
@@ -515,6 +533,30 @@ extern (D) bool dppCallAllowsUseGC(FuncDeclaration callee, Scope* sc, Loc loc)
     error(loc, "D++ no-GC violation: calling `@usegc` %s `%s` requires an `@usegc` context; add `@usegc` to the caller or block, or use `-legacy-d`",
         callee.kind(), callee.toPrettyChars());
     return false;
+}
+
+/**
+ * Called after a function body has been analyzed. Implements
+ * `-warn-redundant-usegc`.
+ */
+extern (D) void dppCheckRedundantUseGC(FuncDeclaration f)
+{
+    if (!f)
+        return;
+
+    const used = dppFunctionsUsingGC.get(f, false);
+    if (used)
+        dppFunctionsUsingGC.remove(f);
+
+    if (global.params.dppLegacyD || !global.params.dppWarnRedundantUseGC)
+        return;
+    if (!(f.storage_class & STC.usegc))
+        return;
+    if (!f.fbody || used)
+        return;
+
+    warning(f.loc, "`@usegc` on %s `%s` is redundant: no GC operation or `@usegc` call was found",
+        f.kind(), f.toPrettyChars());
 }
 
 bool isNogc(FuncDeclaration fd)
