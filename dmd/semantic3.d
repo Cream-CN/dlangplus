@@ -33,6 +33,7 @@ import dmd.dimport;
 import dmd.dinterpret;
 import dmd.dmodule;
 import dmd.dscope;
+import dmd.dppownership : dppCheckOwnership;
 import dmd.dstruct;
 import dmd.dsymbol;
 import dmd.dsymbolsem;
@@ -1492,6 +1493,8 @@ else
          * Otherwise, error gagging should be temporarily ungagged by functionSemantic3.
          */
         dppCheckRedundantUseGC(funcdecl);
+        if (global.errors == oldErrors && funcdecl.fbody && funcdecl.type.ty != Terror)
+            dppCheckOwnership(funcdecl);
         funcdecl.semanticRun = PASS.semantic3done;
         if ((global.errors != oldErrors) || (funcdecl.fbody && funcdecl.fbody.isErrorStatement()))
             funcdecl.hasSemantic3Errors = true;
