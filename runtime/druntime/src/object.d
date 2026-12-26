@@ -4929,6 +4929,43 @@ template _arrayOp(Args...)
     alias _arrayOp = arrayOp!Args;
 }
 
+/**
+ * D++ explicit GC allocation entry point.
+ *
+ * Requires an `@usegc` context at the call site. Prefer `scope` values or
+ * `allocNew` for code that must not depend on the GC.
+ */
+@usegc auto gcNew(T, Args...)(Args args)
+{
+    return new T(args);
+}
+
+/**
+ * D++ allocator-backed allocation entry point.
+ *
+ * `Alloc` must either implement `emplace!T(args)` returning `T*`, or expose
+ * `allocate(size_t)` returning a memory block that can be passed to
+ * `core.lifetime.emplace`.
+ */
+@trusted T* allocNew(T, Alloc, Args...)(auto ref Alloc alloc, Args args)
+{
+    static if (is(typeof(alloc.emplace!T(args)) : T*))
+    {
+        return alloc.emplace!T(args);
+    }
+    else static if (is(typeof(alloc.allocate(T.sizeof))))
+    {
+        import core.lifetime : emplace;
+        auto memory = alloc.allocate(T.sizeof);
+        assert(memory !is null, "allocNew: allocator returned null");
+        return emplace!T(cast(T*) memory, args);
+    }
+    else
+    {
+        static assert(false, "allocNew: `" ~ Alloc.stringof ~ "` must provide `emplace!T(args)` returning T* or `allocate(size_t)`");
+    }
+}
+
 public import core.builtins : __ctfeWrite;
 
 /**
