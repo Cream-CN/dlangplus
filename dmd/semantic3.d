@@ -345,6 +345,10 @@ private extern(C++) final class Semantic3Visitor : Visitor
             sc2.fes = funcdecl.fes;
             sc2.linkage = funcdecl.isCsymbol() ? LINK.c : LINK.d;
             sc2.stc &= STC.flowThruFunction;
+            // D++: @usegc is a declaration attribute, not a TypeFunction field;
+            // propagate it explicitly into the body scope.
+            if (funcdecl.storage_class & STC.usegc)
+                sc2.stc |= STC.usegc;
             sc2.visibility = Visibility(Visibility.Kind.public_);
             sc2.explicitVisibility = false;
             sc2.aligndecl = null;

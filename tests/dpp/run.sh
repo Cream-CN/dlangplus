@@ -11,25 +11,39 @@ fail=0
 
 for src in "$ROOT"/tests/dpp/*.d; do
     name=$(basename "$src")
-    expected=$(sed -n 's/^\/\/ EXPECTED_ERROR: //p' "$src")
+    expected_error=$(sed -n 's/^\/\/ EXPECTED_ERROR: //p' "$src")
+    expected_warning=$(sed -n 's/^\/\/ EXPECTED_WARNING: //p' "$src")
+    flags=$(sed -n 's/^\/\/ FLAGS: //p' "$src")
     log="$TMP/$name.log"
 
-    if "$LDC" -c "$src" -of="$TMP/${name%.d}.o" >"$log" 2>&1; then
+    if "$LDC" $flags -c "$src" -of="$TMP/${name%.d}.o" >"$log" 2>&1; then
         status=0
     else
         status=$?
     fi
 
-    if [ -n "$expected" ]; then
+    if [ -n "$expected_error" ]; then
         if [ "$status" -eq 0 ]; then
             echo "FAIL $name: expected compilation to fail"
             fail=1
-        elif ! grep -F -- "$expected" "$log" >/dev/null; then
-            echo "FAIL $name: missing expected error: $expected"
+        elif ! grep -F -- "$expected_error" "$log" >/dev/null; then
+            echo "FAIL $name: missing expected error: $expected_error"
             cat "$log"
             fail=1
         else
             echo "PASS $name (expected error)"
+        fi
+    elif [ -n "$expected_warning" ]; then
+        if [ "$status" -ne 0 ]; then
+            echo "FAIL $name: compilation failed"
+            cat "$log"
+            fail=1
+        elif ! grep -F -- "$expected_warning" "$log" >/dev/null; then
+            echo "FAIL $name: missing expected warning: $expected_warning"
+            cat "$log"
+            fail=1
+        else
+            echo "PASS $name (expected warning)"
         fi
     else
         if [ "$status" -ne 0 ]; then

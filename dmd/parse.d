@@ -18,6 +18,7 @@ import core.stdc.string;
 
 import dmd.astenums;
 import dmd.errorsink;
+import dmd.globals : global;
 import dmd.id;
 import dmd.identifier;
 import dmd.lexer;
@@ -1370,6 +1371,9 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             // If we find a builtin attribute, we're done, return immediately.
             if (STC stc = isBuiltinAtAttribute(token.ident))
             {
+                if (stc == STC.nogc && !global.params.dppLegacyD && global.params.dppWarnDeprecatedNoGC)
+                    eSink.warning(token.loc, "`@nogc` is deprecated in D++; no-GC is already the default");
+
                 // D++ supports `@usegc(default)`, `@usegc(region)`,
                 // `@usegc(generational)`, `@usegc(incremental)` and
                 // `@usegc(none)`. `none` is equivalent to the default no-GC

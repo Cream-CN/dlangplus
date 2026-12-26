@@ -14,6 +14,7 @@
 module dmd.nogc;
 
 import core.stdc.stdio;
+import core.stdc.string : strcmp, strncmp;
 
 import dmd.aggregate;
 import dmd.arraytypes;
@@ -116,6 +117,11 @@ public:
     {
         if (sc.debug_)
             return false;
+        if (dppCheckNoGC(e.loc, msg))
+        {
+            err = !global.params.dppTransition;
+            return true;
+        }
         if (checkOnly)
         {
             err = true;
@@ -128,6 +134,29 @@ public:
             return true;
         }
         return false;
+    }
+
+    /**
+     * D++ default no-GC enforcement for explicit GC operations in a function
+     * body. Returns true when the operation has been handled (error or
+     * transition warning), so the legacy `@nogc` message must not be emitted.
+     */
+    private bool dppCheckNoGC(Loc loc, const(char)* msg)
+    {
+        if (!dppRequiresNoGC(sc, f))
+            return false;
+
+        const action = msg ? msg : "this operation";
+
+        if (global.params.dppTransition)
+        {
+            warning(loc, "D++ transition: %s is not allowed in no-GC context and will become an error; add `@usegc` to the enclosing function or block, or use `-legacy-d`", action);
+        }
+        else
+        {
+            error(loc, "D++ no-GC violation: %s is not allowed in no-GC context; add `@usegc` to the enclosing function or block, or use `-legacy-d`", action);
+        }
+        return true;
     }
 
     override void visit(CallExp e)
@@ -405,6 +434,87 @@ extern (D) bool setGC(Scope* sc, FuncDeclaration fd, Loc loc, const(char)* fmt, 
 extern (D) bool setGCCall(Scope* sc, FuncDeclaration fd, FuncDeclaration f)
 {
     return sc.setGC(fd, fd.loc, null, f);
+}
+
+/**
+ * Returns true if `sc` / `f` is explicitly inside a D++ `@usegc` context.
+ */
+extern (D) bool dppHasUseGC(Scope* sc, FuncDeclaration f)
+{
+    if (f && (f.storage_class & STC.usegc))
+        return true;
+    for (Scope* s = sc; s; s = s.enclosing)
+    {
+        if (s.stc & STC.usegc)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Compiler runtime and standard library modules are compiled with legacy GC
+ * rules until they are audited for D++ ownership annotations.
+ */
+private bool dppIsRuntimeModule(FuncDeclaration f)
+{
+    if (!f)
+        return false;
+    Module m = f.getModule();
+    if (!m)
+        return false;
+
+    const(char)* name = m.toChars();
+    static immutable string[] prefixes = ["std.", "core.", "rt.", "ldc.", "etc."];
+    foreach (prefix; prefixes)
+    {
+        if (strncmp(name, prefix.ptr, prefix.length) == 0)
+            return true;
+    }
+    return strcmp(name, "object") == 0;
+}
+
+/**
+ * Returns true if a GC operation in `f` (under `sc`) is rejected/warned by the
+ * D++ default no-GC policy.
+ */
+extern (D) bool dppRequiresNoGC(Scope* sc, FuncDeclaration f)
+{
+    if (global.params.dppLegacyD)
+        return false;
+    if (!f)
+        return false;
+    if (dppHasUseGC(sc, f))
+        return false;
+    if (dppIsRuntimeModule(f))
+        return false;
+    return true;
+}
+
+/**
+ * Check a call from `sc` / `sc.func` to an `@usegc` callee.
+ * Returns false if an error was emitted.
+ */
+extern (D) bool dppCallAllowsUseGC(FuncDeclaration callee, Scope* sc, Loc loc)
+{
+    if (global.params.dppLegacyD)
+        return true;
+    if (!(callee.storage_class & STC.usegc))
+        return true;
+
+    FuncDeclaration caller = sc ? sc.func : null;
+    if (dppHasUseGC(sc, caller) || dppIsRuntimeModule(caller))
+        return true;
+
+    if (global.params.dppTransition)
+    {
+        warning(loc, "D++ transition: calling `@usegc` %s `%s` from no-GC context will become an error; add `@usegc` to the caller or block, or use `-legacy-d`",
+            callee.kind(), callee.toPrettyChars());
+        return true;
+    }
+
+    error(loc, "D++ no-GC violation: calling `@usegc` %s `%s` requires an `@usegc` context; add `@usegc` to the caller or block, or use `-legacy-d`",
+        callee.kind(), callee.toPrettyChars());
+    return false;
 }
 
 bool isNogc(FuncDeclaration fd)
