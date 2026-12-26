@@ -74,11 +74,20 @@ implements the following subset:
   reason must be a non-empty string literal; it is validated but not yet
   stored in AST metadata).
 - `-exceptions=off` rejects `throw` and `try`/`catch` at compile time.
+- Basic `own` / `borrow` ownership checking: contextual `own T` / `borrow T`
+  modifiers are accepted on variables, parameters and function return types
+  (without reserving `own` or `borrow` as identifiers elsewhere). Moving an
+  `own` value into another `own` variable or `own` parameter marks the source
+  moved; using it afterwards is an error. Implicitly copying an `own` value
+  into a non-own variable/parameter or returning it without an `own` return
+  type is rejected; `borrow` cannot be converted to `own`; returning a
+  `borrow` of a local variable is rejected. `-legacy-d` disables these checks.
 
 Not implemented yet: interprocedural detection of GC inside library functions
-(such as `std.array.array` or GC-backed `to!string`), `own`/`borrow` ownership
-and borrowing, class allocation policies, `@reason`, `@runtimeReflect`,
-`Result`, module partitions and ABI work.
+(such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
+lifetime and escape analysis (path-insensitive move state only, no automatic
+scope-exit destruction, no `clone()`), class allocation policies, `@reason`,
+`@runtimeReflect`, `Result`, module partitions and ABI work.
 
 Run the D++ acceptance tests:
 
