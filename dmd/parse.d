@@ -1247,6 +1247,13 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
      */
     private STC appendStorageClass(STC orig, STC added)
     {
+        if ((orig & STC.own) && (added & STC.borrow) ||
+            (orig & STC.borrow) && (added & STC.own))
+        {
+            error("conflicting ownership qualifiers `own` and `borrow`");
+            return orig;
+        }
+
         void checkConflictSTCGroup(bool at = false)(STC group)
         {
             if (added & group && orig & group & ((orig & group) - 1))
@@ -2983,6 +2990,11 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             for (; 1; nextToken())
             {
             L3:
+                if (token.value == TOK.identifier && isDppOwnershipModifier())
+                {
+                    stc = token.ident == Id.own ? STC.own : STC.borrow;
+                    goto L2;
+                }
                 switch (token.value)
                 {
                 case TOK.rightParenthesis:
@@ -4532,9 +4544,73 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                     continue;
                 }
             default:
+                if (isDppOwnershipModifier())
+                {
+                    stc = token.ident == Id.own ? STC.own : STC.borrow;
+                    goto L1;
+                }
                 break;
             }
             break;
+        }
+    }
+
+    /**
+     * D++ contextual ownership modifiers `own` and `borrow`.
+     * They are only recognized when followed by a type/declaration start,
+     * so existing D code using `own` or `borrow` as an ordinary identifier
+     * (e.g. `own = 1;`, `own.foo()`, `own[0]`) keeps parsing unchanged.
+     */
+    private bool isDppOwnershipModifier()
+    {
+        return isDppOwnershipModifierAt(&token);
+    }
+
+    private bool isDppOwnershipModifierAt(Token* t)
+    {
+        if (t.value != TOK.identifier)
+            return false;
+        if (t.ident != Id.own && t.ident != Id.borrow)
+            return false;
+
+        switch (peek(t).value)
+        {
+        case TOK.identifier:
+        case TOK.void_:
+        case TOK.bool_:
+        case TOK.char_:
+        case TOK.wchar_:
+        case TOK.dchar_:
+        case TOK.int8:
+        case TOK.uns8:
+        case TOK.int16:
+        case TOK.uns16:
+        case TOK.int32:
+        case TOK.uns32:
+        case TOK.int64:
+        case TOK.uns64:
+        case TOK.int128:
+        case TOK.uns128:
+        case TOK.float32:
+        case TOK.float64:
+        case TOK.float80:
+        case TOK.imaginary32:
+        case TOK.imaginary64:
+        case TOK.imaginary80:
+        case TOK.complex32:
+        case TOK.complex64:
+        case TOK.complex80:
+        case TOK.const_:
+        case TOK.immutable_:
+        case TOK.shared_:
+        case TOK.inout_:
+        case TOK.auto_:
+        case TOK.typeof_:
+        case TOK.delegate_:
+        case TOK.function_:
+            return true;
+        default:
+            return false;
         }
     }
 
@@ -7397,6 +7473,12 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
         while (1)
         {
+            if (isDppOwnershipModifierAt(t))
+            {
+                /* D++ contextual `own T` / `borrow T` declaration */
+                t = peek(t);
+                continue;
+            }
             if ((t.value == TOK.const_ || t.value == TOK.immutable_ || t.value == TOK.inout_ || t.value == TOK.shared_) && peek(t).value != TOK.leftParenthesis)
             {
                 /* const type

@@ -3470,6 +3470,8 @@ string stcToString(ref STC stc) @safe
         SCstring(STC.nogc, "@nogc"),
         SCstring(STC.usegc, "@usegc"),
         SCstring(STC.puresafe, "@pure-safe"),
+        SCstring(STC.own, "own"),
+        SCstring(STC.borrow, "borrow"),
         SCstring(STC.live, "@live"),
         SCstring(STC.property, "@property"),
         SCstring(STC.safe, "@safe"),

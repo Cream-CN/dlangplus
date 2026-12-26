@@ -213,6 +213,8 @@ immutable Msgtable[] msgtable =
     { "property" },
     { "nogc" },
     { "usegc" },
+    { "own" },
+    { "borrow" },
     { "region" },
     { "generational" },
     { "incremental" },
