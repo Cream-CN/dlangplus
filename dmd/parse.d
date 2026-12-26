@@ -1366,6 +1366,25 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
     private STC parseAttribute(ref AST.Expressions* udas)
     {
         nextToken();
+
+        // D++ combined attribute: `@pure-safe`.
+        if (token.value == TOK.pure_)
+        {
+            const loc = token.loc;
+            if (peekNext() == TOK.min)
+            {
+                nextToken(); // -
+                nextToken(); // `safe`
+                if (token.value == TOK.identifier && token.ident == Id.safe)
+                    return STC.pure_ | STC.safe | STC.puresafe;
+
+                error(loc, "expected `safe` after `@pure-`");
+                return STC.pure_ | STC.safe | STC.puresafe;
+            }
+            error(loc, "`@pure` is not a D++ attribute; use `@pure-safe` or the `pure` storage class");
+            return STC.pure_;
+        }
+
         if (token.value == TOK.identifier)
         {
             // If we find a builtin attribute, we're done, return immediately.
@@ -1408,6 +1427,25 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
                     error(loc, "unknown `@usegc` variant `%s`; expected `default`, `region`, `generational`, `incremental`, or `none`", variantName);
                     return STC.usegc;
+                }
+
+                // D++: `@trusted("reason")`. The reason is accepted here and
+                // reserved for metadata / diagnostics in later passes.
+                if (stc == STC.trusted && peekNext() == TOK.leftParenthesis)
+                {
+                    nextToken(); // (
+                    nextToken(); // string literal
+                    if (token.value != TOK.string_)
+                    {
+                        error("expected a string literal as the `@trusted` reason");
+                        return stc;
+                    }
+                    if (token.ustring[0] == '\0')
+                        error("`@trusted` reason must not be empty");
+                    nextToken(); // )
+                    if (token.value != TOK.rightParenthesis)
+                        error("expected `)` after `@trusted` reason");
+                    return stc;
                 }
                 return stc;
             }
@@ -9796,6 +9834,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 STC.property |
                 STC.nogc     |
                 STC.usegc    |
+                STC.puresafe |
                 STC.safe     |
                 STC.trusted  |
                 STC.system   |

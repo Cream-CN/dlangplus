@@ -3469,6 +3469,7 @@ string stcToString(ref STC stc) @safe
         SCstring(STC.gshared, Token.toString(TOK.gshared)),
         SCstring(STC.nogc, "@nogc"),
         SCstring(STC.usegc, "@usegc"),
+        SCstring(STC.puresafe, "@pure-safe"),
         SCstring(STC.live, "@live"),
         SCstring(STC.property, "@property"),
         SCstring(STC.safe, "@safe"),
