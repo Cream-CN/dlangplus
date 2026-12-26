@@ -300,7 +300,15 @@ void parseCommandLine(Strings &sourceFiles) {
       break;
     }
     if (strncmp(arg, "--DRT-", 6) != 0)
-      filteredArgs.push_back(arg);
+    {
+      // D++ uses bare `-transition` for its warning-only migration mode.
+      // Existing DMD `-transition=<name>` options must keep working, so only
+      // rewrite the exact bare switch to a separate hidden option.
+      if (strcmp(arg, "-transition") == 0 || strcmp(arg, "--transition") == 0)
+        filteredArgs.push_back("--dpp-transition");
+      else
+        filteredArgs.push_back(arg);
+    }
   }
 
   cl::ParseCommandLineOptions(filteredArgs.size(),

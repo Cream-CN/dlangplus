@@ -612,6 +612,29 @@ cl::opt<bool> fNoModuleInfo("fno-moduleinfo", cl::ZeroOrMore,
 cl::opt<bool> fNoRTTI("fno-rtti", cl::ZeroOrMore,
                       cl::desc("Disable generation of TypeInfos"));
 
+// D++ language policy options.
+cl::opt<bool, true> dppLegacyD(
+    "legacy-d", cl::ZeroOrMore,
+    cl::desc("D++: restore legacy D semantics (GC enabled by default and "
+             "@nogc enforced)"),
+    cl::location(global.params.dppLegacyD));
+
+cl::opt<bool, true> dppTransition(
+    "dpp-transition", cl::ZeroOrMore,
+    cl::desc("D++: default to no-GC mode, but warn instead of erroring on "
+             "implicit GC usage"),
+    cl::location(global.params.dppTransition));
+
+cl::opt<bool, true> warnRedundantUseGC(
+    "warn-redundant-usegc", cl::ZeroOrMore,
+    cl::desc("D++: warn when @usegc is applied but no GC operation is used"),
+    cl::location(global.params.dppWarnRedundantUseGC));
+
+cl::opt<bool, true> WdeprecatedNoGC(
+    "Wdeprecated-nogc", cl::ZeroOrMore,
+    cl::desc("D++: warn when the redundant @nogc attribute is used"),
+    cl::location(global.params.dppWarnDeprecatedNoGC));
+
 cl::opt<bool> fNoModuleInfoLocalClasses(
     "fno-moduleinfo-localclasses", cl::ZeroOrMore,
     cl::desc("Disable population of `localClasses` in ModuleInfos. Allows "

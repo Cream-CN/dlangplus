@@ -323,6 +323,12 @@ struct Param
     uint32_t timeTraceGranularityUs;
     const char* timeTraceFile;
 
+    // D++ language policy
+    d_bool dppLegacyD;              // -legacy-d: restore legacy D GC semantics
+    d_bool dppTransition;           // -transition: warn instead of rejecting implicit GC usage
+    d_bool dppWarnRedundantUseGC;   // -warn-redundant-usegc
+    d_bool dppWarnDeprecatedNoGC;   // -Wdeprecated-nogc
+
 #if IN_LLVM
     // stuff which was extracted upstream into `driverParams` global:
     bool dll;               // generate shared dynamic library

@@ -634,6 +634,7 @@ extern (C++) final class ScopeStatement : Statement
 {
     Statement statement;
     Loc endloc;                 // location of closing curly bracket
+    STC stc;                    // D++ statement attribute, e.g. @usegc
 
     extern (D) this(Loc loc, Statement statement, Loc endloc) @safe
     {
@@ -644,7 +645,9 @@ extern (C++) final class ScopeStatement : Statement
 
     override ScopeStatement syntaxCopy()
     {
-        return new ScopeStatement(loc, statement ? statement.syntaxCopy() : null, endloc);
+        auto s = new ScopeStatement(loc, statement ? statement.syntaxCopy() : null, endloc);
+        s.stc = stc;
+        return s;
     }
 
     override inout(ReturnStatement) endsWithReturnStatement() inout nothrow pure

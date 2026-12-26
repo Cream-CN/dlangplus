@@ -265,6 +265,7 @@ class ScopeStatement final : public Statement
 public:
     Statement *statement;
     Loc endloc;                 // location of closing curly bracket
+    StorageClass stc;           // D++ statement attribute, e.g. @usegc
 
     ScopeStatement *syntaxCopy() override;
     ReturnStatement *endsWithReturnStatement() override;

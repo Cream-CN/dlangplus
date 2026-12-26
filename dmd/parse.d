@@ -1369,7 +1369,44 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         {
             // If we find a builtin attribute, we're done, return immediately.
             if (STC stc = isBuiltinAtAttribute(token.ident))
+            {
+                // D++ supports `@usegc(default)`, `@usegc(region)`,
+                // `@usegc(generational)`, `@usegc(incremental)` and
+                // `@usegc(none)`. `none` is equivalent to the default no-GC
+                // context, so leave the scope without explicit permission.
+                if (stc == STC.usegc && peekNext() == TOK.leftParenthesis)
+                {
+                    nextToken(); // (
+                    const loc = token.loc;
+                    nextToken(); // variant
+                    const variantTok = token.value;
+                    Identifier variant = variantTok == TOK.identifier ? token.ident : null;
+                    const(char)* variantName = variantTok == TOK.identifier
+                        ? variant.toChars()
+                        : Token.toChars(variantTok);
+                    nextToken(); // )
+
+                    if (token.value != TOK.rightParenthesis)
+                    {
+                        error("expected `)` after `@usegc` variant, not `%s`", token.toChars());
+                        return STC.usegc;
+                    }
+
+                    if (variantTok == TOK.default_ ||
+                        variant == Id.region ||
+                        variant == Id.generational ||
+                        variant == Id.incremental)
+                    {
+                        return STC.usegc;
+                    }
+                    if (variant == Id.none)
+                        return STC.nogc;
+
+                    error(loc, "unknown `@usegc` variant `%s`; expected `default`, `region`, `generational`, `incremental`, or `none`", variantName);
+                    return STC.usegc;
+                }
                 return stc;
+            }
 
             // Allow identifier, template instantiation, or function call
             // for `@Argument` (single UDA) form.
@@ -6023,6 +6060,31 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 s = new AST.ExpStatement(loc, exp);
                 break;
             }
+        case TOK.at:
+            {
+                // D++ statement attribute block, e.g. `@usegc(region) { ... }`.
+                // If the attribute is followed by a declaration instead, fall
+                // back to the regular declaration parser below.
+                Token* tk;
+                if (skipAttributes(&token, &tk) && tk.value == TOK.leftCurly)
+                {
+                    AST.Expressions* udas = null;
+                    const stc = parseAttribute(udas);
+                    if (!stc || udas)
+                    {
+                        error("user-defined attributes cannot be applied to statements");
+                        nextToken();
+                        break;
+                    }
+                    nextToken(); // move to `{`
+                    auto body = parseStatement(ParseStatementFlags.curly | ParseStatementFlags.scope_);
+                    auto ss = new AST.ScopeStatement(loc, body, token.loc);
+                    ss.stc = stc;
+                    s = ss;
+                    break;
+                }
+                goto Ldeclaration;
+            }
         case TOK.static_:
             {
                 // Look ahead to see if it's static assert() or static if()
@@ -6116,7 +6178,6 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         case TOK.nothrow_:
         case TOK.pure_:
         case TOK.gshared:
-        case TOK.at:
         case TOK.struct_:
         case TOK.union_:
         case TOK.class_:
@@ -8071,7 +8132,18 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                      * @predefined_attribute
                      */
                     if (isBuiltinAtAttribute(t.ident))
+                    {
+                        // D++ builtin attributes may carry an argument list,
+                        // e.g. `@usegc(generational)` or `@trusted("reason")`.
+                        Token* t2 = peek(t);
+                        if (t2.value == TOK.leftParenthesis)
+                        {
+                            if (!skipParens(t2, &t))
+                                goto Lerror;
+                            continue;
+                        }
                         break;
+                    }
                     t = peek(t);
                     if (t.value == TOK.not)
                     {
@@ -9706,6 +9778,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
     {
         return (ident == Id.property) ? STC.property :
                (ident == Id.nogc)     ? STC.nogc     :
+               (ident == Id.usegc)    ? STC.usegc    :
                (ident == Id.safe)     ? STC.safe     :
                (ident == Id.trusted)  ? STC.trusted  :
                (ident == Id.system)   ? STC.system   :
@@ -9718,6 +9791,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
     enum STC atAttrGroup =
                 STC.property |
                 STC.nogc     |
+                STC.usegc    |
                 STC.safe     |
                 STC.trusted  |
                 STC.system   |

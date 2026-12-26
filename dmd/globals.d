@@ -311,6 +311,12 @@ extern (C++) struct Param
     uint timeTraceGranularityUs = 500; /// In microseconds, minimum event size to report
     const(char)* timeTraceFile; /// File path of output file
 
+    // D++ language policy
+    bool dppLegacyD;              /// `-legacy-d`: restore legacy D GC semantics
+    bool dppTransition;           /// `-transition`: warn instead of rejecting implicit GC usage
+    bool dppWarnRedundantUseGC;   /// `-warn-redundant-usegc`
+    bool dppWarnDeprecatedNoGC;   /// `-Wdeprecated-nogc`
+
 version (IN_LLVM)
 {
     // stuff which was extracted upstream into `driverParams` global:

@@ -104,6 +104,12 @@ extern cl::opt<bool> fNullPointerIsValid;
 extern cl::opt<bool> fNoExceptions;
 extern cl::opt<bool> fNoModuleInfo;
 extern cl::opt<bool> fNoRTTI;
+
+// D++ language policy options
+extern cl::opt<bool, true> dppLegacyD;
+extern cl::opt<bool, true> dppTransition;
+extern cl::opt<bool, true> warnRedundantUseGC;
+extern cl::opt<bool, true> WdeprecatedNoGC;
 extern cl::opt<bool> fNoModuleInfoLocalClasses;
 extern cl::opt<bool> fSplitStack;
 
