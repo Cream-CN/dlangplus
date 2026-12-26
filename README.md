@@ -4,7 +4,8 @@ dlangplus
 **dlangplus** is a D-language fork of [LDC](https://github.com/ldc-developers/ldc),
 the LLVM-based D compiler. It keeps the LDC compiler sources, DMD frontend,
 druntime, Phobos, CMake build system, and test suites, while maintaining its
-own repository configuration and CI.
+own repository configuration. This repository currently does not use any CI
+service.
 
 The compiler uses the official DMD frontend for the D2 language and relies on
 LLVM for code generation and optimization.
@@ -49,6 +50,41 @@ ctest --test-dir build -j"$(nproc)" --output-on-failure --timeout 180 \
 
 This repository currently does not use any CI service. Build and test steps
 are run locally.
+
+D++ language work
+-----------------
+
+[`docs/dpp-language-spec-v0.1.md`](docs/dpp-language-spec-v0.1.md) contains the
+D++ language design specification (draft v0.1). The compiler currently
+implements the following subset:
+
+- Default no-GC policy: `new`, GC allocations and calls to `@usegc` functions
+  are rejected outside an explicit `@usegc` context.
+- `@usegc` on functions, declarations (`@usegc:`) and statement blocks, with
+  `region` / `generational` / `incremental` / `default` / `none` variants
+  (`none` behaves like `@nogc`). Runtime and standard library modules are
+  temporarily exempt from the default policy so Phobos/druntime keep building.
+- `-legacy-d` restores legacy D behavior, `-transition` downgrades D++ policy
+  errors to warnings, `-Wdeprecated-nogc` warns on `@nogc`, and
+  `-warn-redundant-usegc` warns when an `@usegc` function performs no GC
+  operation and calls no `@usegc` function.
+- `gcNew!T(args)` (explicit GC allocation, itself `@usegc`) and
+  `allocNew!T(alloc, args)` (explicit allocator entry point).
+- `@pure-safe` (implies `pure` and `@safe`) and `@trusted("reason")` (the
+  reason must be a non-empty string literal; it is validated but not yet
+  stored in AST metadata).
+- `-exceptions=off` rejects `throw` and `try`/`catch` at compile time.
+
+Not implemented yet: interprocedural detection of GC inside library functions
+(such as `std.array.array` or GC-backed `to!string`), `own`/`borrow` ownership
+and borrowing, class allocation policies, `@reason`, `@runtimeReflect`,
+`Result`, module partitions and ABI work.
+
+Run the D++ acceptance tests:
+
+```sh
+LDC="$PWD/build/bin/ldc2" tests/dpp/run.sh
+```
 
 Upstream
 --------
