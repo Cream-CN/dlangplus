@@ -606,6 +606,18 @@ cl::opt<bool>
                   cl::desc("Disable generation of exception stack unwinding "
                            "code, assuming no Exceptions will be thrown"));
 
+enum class ExceptionMode { on, off };
+static cl::opt<ExceptionMode> exceptionsMode(
+    "exceptions", cl::ZeroOrMore,
+    cl::desc("D++: control language-level exception support"),
+    cl::values(clEnumValN(ExceptionMode::on, "on",
+                          "Enable throw/try/catch statements (default)"),
+               clEnumValN(ExceptionMode::off, "off",
+                          "Reject throw/try/catch statements at compile time")),
+    cl::init(ExceptionMode::on));
+
+bool exceptionsDisabled() { return exceptionsMode == ExceptionMode::off; }
+
 cl::opt<bool> fNoModuleInfo("fno-moduleinfo", cl::ZeroOrMore,
                             cl::desc("Disable generation of ModuleInfos"));
 

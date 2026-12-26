@@ -102,6 +102,7 @@ void setDefaultMathOptions(llvm::TargetOptions &targetOptions);
 extern cl::opt<bool> fNoDiscardValueNames;
 extern cl::opt<bool> fNullPointerIsValid;
 extern cl::opt<bool> fNoExceptions;
+bool exceptionsDisabled();
 extern cl::opt<bool> fNoModuleInfo;
 extern cl::opt<bool> fNoRTTI;
 

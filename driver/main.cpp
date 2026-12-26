@@ -354,7 +354,7 @@ void parseCommandLine(Strings &sourceFiles) {
   global.params.link = !compileOnly;
   global.params.obj = !dontWriteObj;
   global.params.useInlineAsm = !noAsm;
-  global.params.useExceptions = !fNoExceptions;
+  global.params.useExceptions = !fNoExceptions && !exceptionsDisabled();
   global.params.useModuleInfo = !fNoModuleInfo;
   global.params.useTypeInfo = !fNoRTTI;
 
