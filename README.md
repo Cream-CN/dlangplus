@@ -1,116 +1,65 @@
-LDC – the LLVM-based D Compiler
-===============================
+dlangplus
+=========
 
-[![Latest release](https://img.shields.io/github/v/release/ldc-developers/ldc?include_prereleases&label=latest)][8]
-[![Latest stable release](https://img.shields.io/github/v/release/ldc-developers/ldc?label=stable)][0]
-[![Build status](https://img.shields.io/circleci/project/github/ldc-developers/ldc/master?logo=CircleCI&label=CircleCI)][3]
-[![Build status](https://img.shields.io/github/actions/workflow/status/ldc-developers/ldc/main.yml?branch=master&label=GitHub%20Actions%20%28main%29&logo=github)][7]
-[![Build status](https://img.shields.io/github/actions/workflow/status/ldc-developers/ldc/supported_llvm_versions.yml?branch=master&label=GitHub%20Actions%20%28LLVM%29&logo=github)][7]
+**dlangplus** is a D-language fork of [LDC](https://github.com/ldc-developers/ldc),
+the LLVM-based D compiler. It keeps the LDC compiler sources, DMD frontend,
+druntime, Phobos, CMake build system, and test suites, while maintaining its
+own repository configuration and CI.
 
-The LDC project provides a portable D programming language compiler
-with modern optimization and code generation capabilities.
+The compiler uses the official DMD frontend for the D2 language and relies on
+LLVM for code generation and optimization.
 
-The compiler uses the official DMD frontend to support the latest
-version of D2, and relies on the LLVM Core libraries for code
-generation.
+Building from source
+--------------------
 
-LDC is fully Open Source; the parts of the source code not taken/adapted from
-other projects are BSD-licensed (see the LICENSE file for details).
+Requirements:
 
-Please consult the D wiki for further information:
-https://wiki.dlang.org/LDC
+- CMake 3.16+ and Ninja
+- A C++ compiler
+- LLVM 18 or newer, including development headers and `llvm-config`
+- A recent D host compiler (for example `ldmd2` from LDC)
 
-D1 is no longer available; see the `d1` Git branch for the last
-version supporting it.
+Initialize the submodule and build:
 
+```sh
+git clone https://github.com/Cream-CN/dlangplus.git
+cd dlangplus
+git submodule update --init
 
-Installation
-------------
+cmake -S . -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DLLVM_ROOT_DIR=/usr/lib/llvm-18 \
+  -DD_COMPILER=ldmd2 \
+  -DLDC_LINK_MANUALLY=OFF
 
-### From a pre-built package
+ninja -C build all ldc2-unittest all-test-runners
+build/bin/ldc2 --version
+```
 
-Portable stand-alone binary builds (and a Windows installer) for common
-platforms (incl. Linux, macOS, Windows, FreeBSD and Android) are available
-at the [GitHub release page](https://github.com/ldc-developers/ldc/releases).
-For Windows, the [Visual D installer](https://rainers.github.io/visuald/visuald/StartPage.html)
-also comes with a bundled LDC.
-
-For bleeding-edge users, we also provide the [latest successful Continuous
-Integration builds](https://github.com/ldc-developers/ldc/releases/tag/CI)
-with enabled LLVM & LDC assertions (increasing compile times by roughly 50%).
-
-The [dlang.org install script](https://dlang.org/install.html) can also be
-used to install these official packages from GitHub:
-
-    curl -fsS https://dlang.org/install.sh | bash -s ldc
-
-In addition, LDC is available from various package managers (but note that
-these packages are **community-maintained, might be outdated and not offer
-the full feature set of official packages from GitHub**):
-
-|              | Command                                      |
-| ------------ | -------------------------------------------- |
-| Alpine Linux | `apk add ldc`                              |
-| Android      | in [Termux app](https://play.google.com/store/apps/details?id=com.termux&hl=en): `pkg install ldc` |
-| Arch Linux   | `pacman -S ldc`                              |
-| Chocolatey   | `choco install ldc`                          |
-| Debian       | `apt install ldc`                            |
-| Docker       | `docker pull dlang2/ldc-ubuntu`              |
-| Fedora       | `dnf install ldc`                            |
-| FreeBSD      | `pkg install ldc`                            |
-| Gentoo       | `layman -a ldc`                              |
-| Homebrew     | `brew install ldc`                           |
-| Nix/NixOS    | `nix-env -i ldc`                             |
-| OpenBSD      | `pkg_add ldc`                                |
-| openSUSE     | `zypper install ldc`                         |
-| Snap         | `snap install --classic --channel=edge ldc2` |
-| Ubuntu       | `apt install ldc`                            |
-| Void         | `xbps-install -S ldc`                        |
-
-### Building from source
-
-In-depth material on building and installing LDC and the standard
-libraries is available on the project wiki for
-[Linux, macOS, BSD, and Android](https://wiki.dlang.org/Building_LDC_from_source) and
-[Windows](https://wiki.dlang.org/Building_and_hacking_LDC_on_Windows_using_MSVC).
-
-If you have a working C++/D build environment, CMake, and a recent LLVM
-version (≥ 18) available, there should be no big surprises. Do not
-forget to make sure the Phobos submodule is up to date:
-
-    $ cd ldc
-    $ git submodule update --init
-
-(DMD, GDC and LDC are supported as host compilers. For bootstrapping
-purposes, we recommend GDC via its `gdmd` wrapper.)
-
-Cross-compilation
------------------
-
-Similar to other LLVM-based compilers, cross-compiling with LDC is simple.
-Full instructions and example invocations are provided on the dedicated
-[Wiki page](https://wiki.dlang.org/Cross-compiling_with_LDC).
-
-#### Targeting Android
-
-You can find full instructions on cross-compiling or natively compiling
-for Android [on the wiki](https://wiki.dlang.org/Build_D_for_Android).
-
-Contact
+Testing
 -------
 
-The best way to get in touch with the developers is either via the
-[digitalmars.D.ldc forum/newsgroup/mailing list](https://forum.dlang.org)
-or our [Gitter chat](http://gitter.im/ldc-developers/main).
-There is also the #ldc IRC channel on FreeNode.
+```sh
+ctest --test-dir build --output-on-failure -R '^ldc2-unittest$'
+ctest --test-dir build --output-on-failure -R '^dmd-testsuite$'
+(cd build/tests && python3 runlit.py -v .)
+ctest --test-dir build -j"$(nproc)" --output-on-failure --timeout 180 \
+  -E 'dmd-testsuite|lit-tests|ldc2-unittest'
+```
 
-For further documentation, contributor information, etc. please see
-[the D wiki](https://wiki.dlang.org/LDC).
+This repository currently does not use any CI service. Build and test steps
+are run locally.
 
-Feedback of any kind is very much appreciated!
+Upstream
+--------
 
+This project is derived from LDC. Documentation, release history, and general
+background are available in the [LDC wiki](https://wiki.dlang.org/LDC) and the
+upstream [CHANGELOG.md](CHANGELOG.md).
 
-[0]: https://github.com/ldc-developers/ldc/releases/latest
-[3]: https://circleci.com/gh/ldc-developers/ldc/tree/master
-[7]: https://github.com/ldc-developers/ldc/actions?query=branch%3Amaster
-[8]: https://github.com/ldc-developers/ldc/releases
+License
+-------
+
+LDC and dlangplus are open source; the parts of the source code not
+taken/adapted from other projects are BSD-licensed. See the `LICENSE` file for
+details.
