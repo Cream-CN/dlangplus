@@ -40,7 +40,8 @@ run_case BLAS4DPP "$ROOT/tests/stdcpp/blas4dpp.d" \
     "$ROOT/runtime/phobos/std/blas4dpp.d"
 run_case SYMPY4DPP "$ROOT/tests/stdcpp/sympy4dpp.d" \
     "$ROOT/runtime/phobos/std/sympy4dpp.d" \
-    -L=-L"$SYMPY_LIB"
+    "$ROOT/runtime/phobos/std/bigint4dpp.d" \
+    "$ROOT/runtime/phobos/std/realinf.d"
 
 # C ABI smoke test: compile the C client separately, then link with the C++
 # static library through the C++ linker driver.
