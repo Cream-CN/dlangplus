@@ -1281,6 +1281,16 @@ static bool loadDppManifest(const Strings &files) {
   global.params.dppManifestPresent = true;
   global.params.dppPackageNoGC = root.hasNoGC();
   global.params.dppPackageNeedsUseGC = root.needsUseGC();
+  if (dppLockWrite) {
+    std::string lockPath = dppLockfile;
+    if (lockPath.empty()) {
+      lockPath = root.directory;
+      if (!lockPath.empty() && lockPath.back() != '/')
+        lockPath += '/';
+      lockPath += "dpp.lock";
+    }
+    message("D++ package: lockfile written to `%s`", lockPath.c_str());
+  }
   if (dppManifestOnly)
     message("D++ package `%s` %s: manifest valid", root.name.c_str(),
             root.version.c_str());
