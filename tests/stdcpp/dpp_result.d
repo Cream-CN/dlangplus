@@ -56,4 +56,13 @@ void main()
     auto recovered = bad.orElse((string e) => IntResult.ok(cast(int) e.length));
     require(recovered.isOk && recovered.unwrap() == 4, "orElse recover");
     require(good.orElse((string e) => IntResult.ok(-1)).unwrap() == 20, "orElse ok");
+
+    require(good.match((int x) => x * 2, (string e) => -1) == 40, "match ok");
+    require(bad.match((int x) => x * 2, (string e) => -1) == -1, "match err");
+
+    int seen = 0;
+    good.matchVoid((int x) { seen = x; }, (string e) { seen = -1; });
+    require(seen == 20, "matchVoid ok");
+    bad.matchVoid((int x) { seen = x; }, (string e) { seen = -1; });
+    require(seen == -1, "matchVoid err");
 }
