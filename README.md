@@ -82,6 +82,12 @@ implements the following subset:
   into a non-own variable/parameter or returning it without an `own` return
   type is rejected; `borrow` cannot be converted to `own`; returning a
   `borrow` of a local variable is rejected. `-legacy-d` disables these checks.
+- `@unsafe` opts out of D++ ownership checks and the default no-GC policy. It
+  can be applied to a function, an aggregate, a statement block
+  (`@unsafe { ... }`), or globally to a whole compilation unit with any of
+  `@unsafe module name;`, a standalone `@unsafe;` declaration, `@unsafe:`, or
+  `@unsafe { ... }` at module scope. Base D type checking and explicit D
+  `@safe` checks are not disabled.
 
 Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
