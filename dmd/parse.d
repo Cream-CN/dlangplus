@@ -1640,6 +1640,17 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
             case TOK.at:
                 {
+                    // D++ template annotations without a preceding constraint:
+                    // leave `@reason`/`@doc` for parseDppTemplateAnnotations()
+                    // instead of swallowing them as postfix UDAs.
+                    Token* annotation = peek(&token);
+                    if (annotation.value == TOK.identifier)
+                    {
+                        const(char)* annotationName = annotation.ident.toChars();
+                        if (strcmp(annotationName, "reason") == 0 ||
+                            strcmp(annotationName, "doc") == 0)
+                            return storageClass;
+                    }
                     AST.Expressions* udas = null;
                     stc = parseAttribute(udas);
                     if (udas)
