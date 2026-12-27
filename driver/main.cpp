@@ -1267,6 +1267,7 @@ static bool loadDppManifest(const Strings &files) {
   manifestOptions.exceptionsEnabled = !fNoExceptions && !exceptionsDisabled();
   manifestOptions.rttiEnabled = !fNoRTTI;
   manifestOptions.lockfilePath = dppLockfile;
+  manifestOptions.writeLockfile = dppLockWrite;
 
   dpp::PackageManifest root;
   std::vector<std::string> manifestErrors;
