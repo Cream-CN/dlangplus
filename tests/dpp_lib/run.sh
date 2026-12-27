@@ -156,6 +156,28 @@ bar = "2.1.4"
 L
 check_ok vendored_dependencies_and_lock "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only
 
+sed -i 's/foo = "\^1.2.0"/foo = "2.0.0"/' vendor_pkg/dpp.toml
+check_fail vendored_version_mismatch 'does not satisfy requirement `2.0.0`' \
+    "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only
+sed -i 's/foo = "2.0.0"/foo = "^1.2.0"/' vendor_pkg/dpp.toml
+
+sed -i 's/bar = "2.1.4"/bar = "2.0.0"/' vendor_pkg/dpp.lock
+check_fail lockfile_version_mismatch 'locked version `2.0.0` of `bar` does not satisfy requirement `~2.1.0`' \
+    "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only
+cat > vendor_pkg/dpp.lock <<'L'
+[resolved]
+foo = "1.3.0"
+L
+check_fail lockfile_missing_dependency 'missing dependency `bar`' \
+    "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only
+rm -f vendor_pkg/dpp.lock
+
+printf '\n[dependencies]\nfoo = "^1.3.0"\n' >> vendor_pkg/vendor/bar/dpp.toml
+check_fail package_dependency_cycle 'D++ package dependency cycle detected: foo -> bar -> foo' \
+    "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only
+# Restore bar manifest without the cycle for later tests.
+write_manifest vendor_pkg/vendor/bar/dpp.toml bar 2.1.4 '["no-gc"]'
+
 
 echo "D++ library management tests: $count passed"
 exit "$fail"
