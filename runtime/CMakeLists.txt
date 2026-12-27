@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.16.0)
 project(runtime C ASM)
 
+# Sympy4dpp's native C++ engine needs a C++17 compiler. Keep it optional so
+# druntime/Phobos can still be configured on C-only toolchains.
+enable_language(CXX OPTIONAL)
+set(SYMPY4DPP_ENABLED OFF)
+
 cmake_path(GET CMAKE_CURRENT_SOURCE_DIR PARENT_PATH PROJECT_PARENT_DIR)
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR} "${PROJECT_PARENT_DIR}/cmake/Modules")
@@ -178,6 +183,30 @@ message(STATUS "--  - Linking shared libraries (and test runners) with (C_SYSTEM
 set(RUNTIME_DIR ${PROJECT_SOURCE_DIR}/druntime CACHE PATH "druntime root directory")
 set(PHOBOS2_DIR ${PROJECT_SOURCE_DIR}/phobos CACHE PATH "Phobos root directory")
 set(JITRT_DIR ${PROJECT_SOURCE_DIR}/jit-rt CACHE PATH "jit runtime root directory")
+
+if(PHOBOS2_DIR AND CMAKE_CXX_COMPILER)
+    include(CheckCXXSourceCompiles)
+    if(MSVC)
+        set(CMAKE_REQUIRED_FLAGS "/std:c++17")
+    else()
+        set(CMAKE_REQUIRED_FLAGS "-std=c++17")
+    endif()
+    check_cxx_source_compiles([[
+        #include <boost/multiprecision/cpp_int.hpp>
+        #include <boost/multiprecision/cpp_dec_float.hpp>
+        int main() {
+            boost::multiprecision::cpp_int i = 1;
+            boost::multiprecision::cpp_dec_float_100 f = 1;
+            return static_cast<int>((i + 1).convert_to<int>() + (f > 0));
+        }
+    ]] SYMPY4DPP_HAVE_BOOST_MULTIPRECISION)
+    unset(CMAKE_REQUIRED_FLAGS)
+    if(SYMPY4DPP_HAVE_BOOST_MULTIPRECISION)
+        set(SYMPY4DPP_ENABLED ON)
+    else()
+        message(STATUS "Sympy4dpp: Boost.Multiprecision headers not found; native C++ library will not be built")
+    endif()
+endif()
 
 #
 # Gather source files.
