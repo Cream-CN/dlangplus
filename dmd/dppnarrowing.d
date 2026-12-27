@@ -92,3 +92,43 @@ private extern (D) bool isNarrowing(Type fromRaw, Type toRaw)
         return true;
     return false;
 }
+
+private extern (D) void reportNarrowing(Loc loc, Type from, Type to)
+{
+    if (global.params.dppWarnNarrowing)
+        warning(loc, "D++ narrowing conversion from `%s` to `%s`; use an explicit `cast` or `to!`",
+            from.toChars(), to.toChars());
+    else
+        error(loc, "D++ narrowing conversion: implicit conversion from `%s` to `%s` loses range or precision; use an explicit `cast` or `to!`, or pass `-Wnarrowing` to warn",
+            from.toChars(), to.toChars());
+}
+
+private extern (C++) class NarrowingChecker : SemanticTimeTransitiveVisitor
+{
+    alias visit = SemanticTimeTransitiveVisitor.visit;
+
+    FuncDeclaration func;
+
+    this(FuncDeclaration f)
+    {
+        this.func = f;
+    }
+
+    override void visit(ScopeStatement s)
+    {
+        if (s.stc & STC.unsafe)
+            return;
+        if (s.statement)
+            s.statement.accept(this);
+    }
+
+    override void visit(CastExp e)
+    {
+        if (e.e1)
+            e.e1.accept(this);
+        if (!e.implicit || !e.to || !e.e1 || !e.e1.type)
+            return;
+        if (isNarrowing(e.e1.type, e.to))
+            reportNarrowing(e.loc, e.e1.type, e.to);
+    }
+}
