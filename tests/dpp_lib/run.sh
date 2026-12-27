@@ -194,6 +194,20 @@ check_fail usegc_without_capability '`@usegc` requires the `needs-usegc` capabil
     "$LDC" --dpp-manifest=src_missing_usegc/dpp.toml -c main_usegc.d -of=/dev/null
 check_ok usegc_with_capability "$LDC" --dpp-manifest=src_needs_usegc/dpp.toml -c main_usegc.d -of=/dev/null
 
+# 19. Automatic discovery next to the source file.
+mkdir -p project
+write_manifest project/dpp.toml auto_pkg 1.0.0 '["no-gc"]'
+cat > project/app.d <<'D'
+module app;
+int answer() { return 42; }
+D
+check_ok auto_discovered_manifest sh -c "cd project && '$LDC' -c app.d -of=/dev/null"
+
+# 20. --dpp-manifest-only without a manifest.
+mkdir -p empty
+check_fail manifest_only_without_manifest 'no `dpp.toml` manifest found' \
+    sh -c "cd empty && '$LDC' --dpp-manifest-only"
+
 
 echo "D++ library management tests: $count passed"
 exit "$fail"
