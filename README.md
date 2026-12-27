@@ -99,6 +99,9 @@ implements the following subset:
   `@unsafe module name;`, a standalone `@unsafe;` declaration, `@unsafe:`, or
   `@unsafe { ... }` at module scope. Base D type checking and explicit D
   `@safe` checks are not disabled.
+- `std.dpp.result` supplies `Result!(T, E)` for exception-free error handling
+  as described in section 11 of the specification; it works under default
+  no-GC mode and with `-exceptions=off`.
 
 Library and package management
 ------------------------------
