@@ -216,6 +216,16 @@ void testCommonInterfaces() {
     expect(binomial(10, 3).toString(), "120", "binomial");
     expect(Abs(rational(-3, 4)).toString(), "3/4", "Abs");
 
+    expect(limit(sin(x) / x, x, 0).toString(), "1", "limit sin(x)/x");
+    expect(limit((x ^^ 2 - 1) / (x - 1), x, 1).toString(), "2", "limit removable");
+    expect(limit(exp(-x), x, 0).toString(), "1", "limit exp(-x)");
+    expect(series(sin(x), x, 0, 6).toString(),
+           "x**5/120 - x**3/6 + x", "series sin");
+    expect(series(cos(x), x, 0, 6).toString(),
+           "x**4/24 - x**2/2 + 1", "series cos");
+    expect(series(exp(x), x, 0, 5).toString(),
+           "x**4/24 + x**3/6 + x**2/2 + x + 1", "series exp");
+
 void main() {
     testConstructorsAndPrinting();
     testExpandFactorSimplify();
