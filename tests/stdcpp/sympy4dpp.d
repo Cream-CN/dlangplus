@@ -116,3 +116,77 @@ void testCalculus() {
     expect(integrate(parse("exp(x**2)"), x).toString().length > 0, "integrate fallback");
 }
 
+void testSolveAndEvalf() {
+    auto x = symbol("x");
+    auto y = symbol("y");
+
+    auto roots1 = solve(parse("2*x + 4"), x);
+    expect(roots1.length == 1, "linear root count");
+    expect(roots1[0].toString(), "-2", "linear root");
+
+    auto roots2 = solve(parse("x**2 - 5*x + 6"), x);
+    expect(roots2.length == 2, "quadratic root count");
+    expect(roots2[0].toString(), "2", "quadratic root 1");
+    expect(roots2[1].toString(), "3", "quadratic root 2");
+
+    auto rootsSqrt = solve(parse("x**2 - 2"), x);
+    expect(rootsSqrt.length == 2, "sqrt root count");
+    expect(rootsSqrt[0].toString(), "-sqrt(2)", "sqrt root 1");
+    expect(rootsSqrt[1].toString(), "sqrt(2)", "sqrt root 2");
+
+    auto rootsSym = solve(parse("x**2 + y*x + 1"), x);
+    expect(rootsSym.length == 2, "symbolic quadratic count");
+    expect(rootsSym[0].toString(), "-y/2 - sqrt(y**2 - 4)/2", "symbolic root 1");
+    expect(rootsSym[1].toString(), "-y/2 + sqrt(y**2 - 4)/2", "symbolic root 2");
+
+    auto rootsCubic = solve(parse("x**3 - 6*x**2 + 11*x - 6"), x);
+    expect(rootsCubic.length == 3, "cubic root count");
+    expect(rootsCubic[0].toString(), "1", "cubic root 1");
+    expect(rootsCubic[1].toString(), "2", "cubic root 2");
+    expect(rootsCubic[2].toString(), "3", "cubic root 3");
+
+    expect(evalf(parse("sqrt(2)"), 15), "1.41421356237310", "evalf sqrt2 15");
+    expect(evalf(parse("pi"), 30), "3.14159265358979323846264338328", "evalf pi 30");
+    expect(evalf(parse("E"), 20), "2.7182818284590452354", "evalf e");
+    expect(evalf(parse("-1/3"), 10), "-0.3333333333", "evalf negative rational");
+}
+
+void testBigIntegersAndErrors() {
+    auto x = symbol("x");
+    auto y = symbol("y");
+
+    auto big = integer("123456789012345678901234567890");
+    auto e = (x + 2) + (y - 1) * big;
+    expect(evalf(parse("sqrt(2)*sqrt(3)"), 12), "2.44948974278", "evalf sqrt6");
+    expect(expand(e).toString(),
+           "x + 123456789012345678901234567890*y - 123456789012345678901234567888",
+           "big integer expansion");
+    expect((big * big).toString(),
+           "15241578753238836750495351562536198787501905199875019052100",
+           "big integer multiplication");
+
+    bool threw = false;
+    try {
+        parse("1/0");
+    } catch (SympyException ex) {
+        threw = true;
+    }
+    expect(threw, "division by zero throws");
+
+    threw = false;
+    try {
+        parse("(x + 1");
+    } catch (SympyException ex) {
+        threw = true;
+    }
+    expect(threw, "parse error throws");
+
+    threw = false;
+    try {
+        solve(parse("sin(x)"), x);
+    } catch (SympyException ex) {
+        threw = true;
+    }
+    expect(threw, "non-polynomial solve throws");
+}
+
