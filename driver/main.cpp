@@ -1276,6 +1276,13 @@ int cppmain() {
     fatal();
   }
 
+  if (!loadDppManifest(files)) {
+    fatal();
+  }
+  if (dppManifestOnly) {
+    return 0;
+  }
+
   // Set up the TargetMachine.
   const auto arch = getArchStr();
   if ((m32bits || m64bits) && (!arch.empty() || !mTargetTriple.empty())) {
