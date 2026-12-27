@@ -58,6 +58,19 @@ else
     fail=1
 fi
 
+rm -f "$TMP/gen/foo.d"
+printf 'import foo;\nint main() { return add(1, 2) == 3 ? 0 : 1; }\n' > "$TMP/use/main.d"
+check_ok "import_interface_without_source" "$LDC" -I="$TMP/gen" -c "$TMP/use/main.d" -of="$TMP/use/main.o"
+
+printf 'module bad;\nint f() { return 1; }\n' > "$TMP/bad.dppi"
+check_fail "reject_function_body" "function body is not allowed in a .dppi interface file" "$LDC" -c "$TMP/bad.dppi" -of="$TMP/bad.o"
+
+printf 'module bad2;\nunittest { assert(1); }\n' > "$TMP/bad2.dppi"
+check_fail "reject_unittest" "unittest" "$LDC" -c "$TMP/bad2.dppi" -of="$TMP/bad2.o"
+
+printf 'module bad3;\nstatic this() {}\n' > "$TMP/bad3.dppi"
+check_fail "reject_static_ctor" "static constructors/destructors" "$LDC" -c "$TMP/bad3.dppi" -of="$TMP/bad3.o"
+
 
 if [ "$fail" -ne 0 ]; then
     echo "$count tests: FAILED"
