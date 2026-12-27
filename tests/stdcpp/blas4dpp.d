@@ -1693,6 +1693,28 @@ void main() {
         float[4] B = [float(0.44800626), float(-0.92582031), float(-0.5340012), float(-0.70577458)];
         cblas_strsm(CblasRowMajor, CblasLeft, CblasLower, CblasNoTrans, CblasUnit, 2, 2, 1.1f, A.ptr, 2, B.ptr, 2);
     checkF("strsm_row_left_unit", B[], [float(0.49280689), float(-1.0184023), float(-0.13431099), float(-1.7126787)]);
+    }
+    {
+        ComplexD[6] A = [ComplexD(-0.34614155914716216, 0.17798462995425712), ComplexD(0.54500629528130684, 0.014248689981225304), ComplexD(0, 0), ComplexD(0.38738227715518692, 0.65407555370576675), ComplexD(1.0467189342220649, 1.2758867694503766), ComplexD(0, 0)];
+        ComplexD[3] B = [ComplexD(0.12850913452563439, -0.66008879273309606), ComplexD(0.35465624717347177, 1.6565874496778918), ComplexD(0, 0)];
+        char side='L', up='U', tr='N', dg='N'; blasint m=2, n=1, lda=3, ldb=3; ComplexD al=ComplexD(0.5,0.5);
+        ztrsm_(&side,&up,&tr,&dg,&m,&n,&al,A.ptr,&lda,B.ptr,&ldb);
+    checkComplexD("ztrsm_fortran_padded", B[], [ComplexD(-2.5354704324548281, 0.6554222416183082), ComplexD(0.22092157792515435, 0.69144725140830487), ComplexD(0, 0)]);
+    }
+    {
+        ComplexF[4] A = [ComplexF(float(1.7658476), float(-1.0777674)), ComplexF(float(0.64885977), float(-0.074867944)), ComplexF(float(0.6579011), float(-0.6925785)), ComplexF(float(-0.36033953), float(1.750292))];
+        ComplexF[4] C = [ComplexF(float(-1.1875203), float(1.108226)), ComplexF(float(1.7485791), float(-0.55699115)), ComplexF(float(-0.84699825), float(0.86928407)), ComplexF(float(-0.1665651), float(-1.5572076))];
+        char up='U', tr='C'; blasint n=2, k=2, lda=2, ldc=2; float al=1.5f, be=-0.25f;
+        cherk_(&up,&tr,&n,&k,&al,A.ptr,&lda,&be,C.ptr,&ldc);
+    checkComplexF("cherk_fortran_U_C", C[], [ComplexF(float(7.3565169), float(0)), ComplexF(float(1.7485791), float(-0.55699115)), ComplexF(float(2.5267611), float(0.6748676)), ComplexF(float(6.2004396), float(0))]);
+    }
+    {
+        double[4] A = [-0.85441835118274434, 0.84187258064572812, 0.61643259980485099, -0.44094616187453517];
+        double[4] B = [0.41941742556805428, 0.35787701826104401, 0.015439125080174865, -0.1876401846026976];
+        char side='R', up='U', tr='N', dg='N'; blasint m=2, n=2, lda=2, ldb=2; double al=0.8;
+        dtrmm_(&side,&up,&tr,&dg,&m,&n,&al,A.ptr,&lda,B.ptr,&ldb);
+    checkD("dtrmm_fortran_R_U_N", B[], [-0.28668635616893468, -0.24462135349503852, 0.20138780087965544, 0.2426770239928418]);
+    }
     if (failures == 0) writeln("BLAS4DPP_ALL_OK checks=", checks);
     else { writeln("BLAS4DPP_FAILURES ", failures, " / ", checks); assert(false); }
 }
