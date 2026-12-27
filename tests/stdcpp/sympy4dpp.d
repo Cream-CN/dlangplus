@@ -190,3 +190,11 @@ void testBigIntegersAndErrors() {
     expect(threw, "non-polynomial solve throws");
 }
 
+void main() {
+    testConstructorsAndPrinting();
+    testExpandFactorSimplify();
+    testCalculus();
+    testSolveAndEvalf();
+    testBigIntegersAndErrors();
+    writeln("SYMPY4DPP_ALL_OK");
+}
