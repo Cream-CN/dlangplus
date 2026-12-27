@@ -208,5 +208,17 @@ mkdir -p empty
 check_fail manifest_only_without_manifest 'no `dpp.toml` manifest found' \
     sh -c "cd empty && '$LDC' --dpp-manifest-only"
 
+# 21. --dpp-lock-write generates a sibling dpp.lock from vendored manifests.
+rm -f vendor_pkg/dpp.lock
+check_ok lockfile_write_generates "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only --dpp-lock-write
+count=$((count + 1))
+if grep -F 'foo = "1.3.0"' vendor_pkg/dpp.lock >/dev/null && grep -F 'bar = "2.1.4"' vendor_pkg/dpp.lock >/dev/null; then
+    echo "PASS lockfile_write_contents"
+else
+    echo "FAIL lockfile_write_contents"
+    cat vendor_pkg/dpp.lock
+    fail=1
+fi
+
 echo "D++ library management tests: $count passed"
 exit "$fail"
