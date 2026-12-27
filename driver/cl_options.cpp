@@ -646,6 +646,7 @@ cl::opt<bool, true> WdeprecatedNoGC(
     "Wdeprecated-nogc", cl::ZeroOrMore,
     cl::desc("D++: warn when the redundant @nogc attribute is used"),
     cl::location(global.params.dppWarnDeprecatedNoGC));
+
 cl::opt<std::string> dppManifest(
     "dpp-manifest", cl::ZeroOrMore, cl::value_desc("path"),
     cl::desc("D++: use <path> as the package manifest (dpp.toml)"));
