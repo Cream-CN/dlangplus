@@ -3477,6 +3477,7 @@ string stcToString(ref STC stc) @safe
         SCstring(STC.safe, "@safe"),
         SCstring(STC.trusted, "@trusted"),
         SCstring(STC.system, "@system"),
+        SCstring(STC.unsafe, "@unsafe"),
         SCstring(STC.disable, "@disable"),
         SCstring(STC.future, "@__future"),
         SCstring(STC.local, "__local"),

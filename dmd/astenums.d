@@ -124,6 +124,7 @@ enum STC : ulong  // transfer changes to declaration.h
     puresafe            = 0x100_0000_0000_0000,  /// D++ `@pure-safe` combined attribute
     own                 = 0x200_0000_0000_0000,  /// D++ `own T` exclusive ownership qualifier
     borrow              = 0x400_0000_0000_0000,  /// D++ `borrow T` borrowed reference qualifier
+    unsafe              = 0x800_0000_0000_0000,  /// D++ `@unsafe` disables D++ safety checks
 
     safeGroup = STC.safe | STC.trusted | STC.system,
     IOR  = STC.constscoperef | STC.in_ | STC.ref_ | STC.out_,
@@ -138,15 +139,15 @@ enum STC : ulong  // transfer changes to declaration.h
          STC.deprecated_ | STC.future | STC.override_ | STC.lazy_ | STC.alias_ | STC.out_ | STC.in_ | STC.manifest |
          STC.immutable_ | STC.shared_ | STC.wild | STC.nothrow_ | STC.nogc | STC.pure_ | STC.ref_ | STC.return_ | STC.tls | STC.gshared |
          STC.property | STC.safeGroup | STC.disable | STC.local | STC.live | STC.usegc | STC.puresafe |
-         STC.own | STC.borrow),
+         STC.own | STC.borrow | STC.unsafe),
 
     /* These storage classes "flow through" to the inner scope of a Dsymbol
      */
-    flowThruAggregate = STC.safeGroup,    /// for an AggregateDeclaration
+    flowThruAggregate = STC.safeGroup | STC.unsafe,    /// for an AggregateDeclaration
     flowThruFunction = ~(STC.auto_ | STC.scope_ | STC.static_ | STC.extern_ | STC.abstract_ | STC.deprecated_ | STC.override_ |
                          STC.TYPECTOR | STC.final_ | STC.tls | STC.gshared | STC.ref_ | STC.return_ | STC.property |
                          STC.nothrow_ | STC.pure_ | STC.safe | STC.trusted | STC.system |
-                         STC.own | STC.borrow), /// for a FuncDeclaration
+                         STC.own | STC.borrow | STC.unsafe), /// for a FuncDeclaration
 
 }
 

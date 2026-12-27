@@ -221,6 +221,7 @@ immutable Msgtable[] msgtable =
     { "none" },
     { "live" },
     { "safe" },
+    { "unsafe" },
     { "trusted" },
     { "system" },
     { "disable" },
