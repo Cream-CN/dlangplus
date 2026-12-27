@@ -77,6 +77,11 @@ implements the following subset:
   `ldc.*`, `etc.*`) are exempt so druntime/Phobos keep building. Reasons are
   currently validated/audited at parse time and not yet emitted as structured
   metadata.
+- Template declarations and function templates accept `@reason("...")` and
+  `@doc("...")` annotations (before or after the template constraint). When a
+  constraint fails, the diagnostic prints the reason and doc text; `-H` keeps
+  the annotations in generated headers. Empty or non-string messages and
+  duplicate annotations are rejected.
 - Numeric narrowing conversions that lose range or precision (for example
   `double` to `float`, `long` to `double`, and signed/unsigned changes that
   cannot represent the source range) are rejected by default; use an explicit
@@ -92,13 +97,20 @@ implements the following subset:
   moved; using it afterwards is an error. Implicitly copying an `own` value
   into a non-own variable/parameter or returning it without an `own` return
   type is rejected; `borrow` cannot be converted to `own`; returning a
-  `borrow` of a local variable is rejected. `-legacy-d` disables these checks.
+  `borrow` of a local variable is rejected. `borrow` values cannot implicitly
+  initialize, assign to, or be passed to plain variables/parameters, and
+  `borrow` variables must be local automatic variables (not globals, statics,
+  or aggregate fields). `-legacy-d` disables these checks.
 - `@unsafe` opts out of D++ ownership checks and the default no-GC policy. It
   can be applied to a function, an aggregate, a statement block
   (`@unsafe { ... }`), or globally to a whole compilation unit with any of
   `@unsafe module name;`, a standalone `@unsafe;` declaration, `@unsafe:`, or
   `@unsafe { ... }` at module scope. Base D type checking and explicit D
   `@safe` checks are not disabled.
+- `@safe` functions reject direct reads and writes of mutable `shared`
+  variables unless they occur inside a `synchronized` statement (method calls
+  on a shared receiver such as atomic primitives remain allowed). `@unsafe`
+  blocks/functions and `-legacy-d` opt out of this check.
 - `std.dpp.result` supplies `Result!(T, E)` for exception-free error handling
   as described in section 11 of the specification; it works under default
   no-GC mode and with `-exceptions=off`.
@@ -306,7 +318,7 @@ LDC=/path/to/host/ldc2 tests/stdcpp/run.sh
 Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
 lifetime and escape analysis (path-insensitive move state only, no automatic
-scope-exit destruction, no `clone()`), class allocation policies, `@reason`,
+scope-exit destruction, no `clone()`), class allocation policies,
 `@runtimeReflect`, module partitions, registry-based dependency downloading,
 incremental compilation/caching, and ABI work.
 
