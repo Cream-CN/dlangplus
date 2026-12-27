@@ -853,6 +853,115 @@ static bool parseLockfileImpl(const std::string &path,
     return errors.size() == before;
 }
 
+struct GraphValidator
+{
+    const ManifestOptions &options;
+    std::vector<std::string> &errors;
+
+    // canonical manifest path -> manifest
+    std::map<std::string, PackageManifest> loaded;
+    // name -> lock requirement (from all reachable manifests)
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> requirements;
+    std::vector<std::string> stack;
+    std::map<std::string, bool> visiting;
+    std::map<std::string, bool> done;
+
+    GraphValidator(const ManifestOptions &options, std::vector<std::string> &errors)
+        : options(options), errors(errors) {}
+
+    void visitPackage(const PackageManifest &m)
+    {
+        stack.push_back(m.name);
+        validateCapabilityAgainstOptions(m, options, errors);
+
+        for (const auto &dep : m.dependencies)
+        {
+            requirements[dep.first].emplace_back(dep.second, m.name);
+
+            std::string depPath;
+            if (!findVendoredManifest(m.directory, dep.first, depPath) &&
+                !findVendoredManifest(rootDir, dep.first, depPath))
+                continue;
+
+            if (visiting[depPath])
+            {
+                size_t start = 0;
+                while (start < stack.size() && stack[start] != dep.first)
+                    ++start;
+                if (start == stack.size())
+                    start = 0;
+                std::string cycle;
+                for (size_t i = start; i < stack.size(); ++i)
+                    cycle += stack[i] + " -> ";
+                cycle += dep.first;
+                errors.push_back(m.path + ": D++ package dependency cycle detected: " +
+                                 cycle);
+                continue;
+            }
+            if (done[depPath])
+                continue;
+
+            PackageManifest depManifest;
+            std::vector<std::string> depErrors;
+            if (!parseManifestFile(depPath, depManifest, depErrors))
+            {
+                for (auto &e : depErrors)
+                    errors.push_back(e);
+                continue;
+            }
+            if (depManifest.name != dep.first)
+                errors.push_back(depPath + ": dependency directory `" + dep.first +
+                                 "` contains manifest for package `" +
+                                 depManifest.name + "`");
+
+            std::vector<ReqPart> req;
+            std::string err;
+            if (!parseRequirement(dep.second, req, err))
+            {
+                errors.push_back(m.path + ": dependency `" + dep.first + "`: " + err);
+            }
+            else
+            {
+                SemVer depVer;
+                std::string verr;
+                if (parseSemVer(depManifest.version, depVer, verr) &&
+                    !versionSatisfies(depVer, req))
+                {
+                    errors.push_back(depPath + ": dependency `" + dep.first +
+                                     "` version `" + depManifest.version +
+                                     "` does not satisfy requirement `" + dep.second + "`");
+                }
+            }
+
+            for (const auto &cap : depManifest.capabilities)
+            {
+                if (cap == "no-gc")
+                    continue;
+                if (!m.hasCapability(cap))
+                {
+                    if (cap == "needs-usegc" && m.hasNoGC())
+                        errors.push_back(m.path + ": package `" + m.name +
+                                         "` declares `no-gc` but depends on `" + dep.first +
+                                         "` which needs `@usegc`");
+                    else
+                        errors.push_back(m.path + ": dependency `" + dep.first +
+                                         "` declares `" + cap + "`, but package `" +
+                                         m.name + "` does not declare it in capabilities");
+                }
+            }
+
+            visiting[depPath] = true;
+            visitPackage(depManifest);
+            visiting[depPath] = false;
+            done[depPath] = true;
+            loaded[depPath] = depManifest;
+        }
+        stack.pop_back();
+    }
+
+    std::string rootDir;
+};
+
 } // namespace
 
 } // namespace dpp
