@@ -264,6 +264,16 @@ ldc2 --dpp-mixed app.d helper.c wrapper.cpp -Iinclude -L=-Lbuild/lib \
 - Without `--dpp-mixed`, existing LDC behavior (including ImportC for `.c`
   files) is unchanged.
 
+The mixed-compilation regression test is `tests/mixed/run.sh`. The Sympy4dpp
+D and C ABI tests are part of `tests/stdcpp/run.sh`, which requires a C++17
+compiler and Boost.Multiprecision headers. If the local Phobos runtime has
+not been rebuilt/installed, point `LDC_FLAGS` or `LDC` at a host runtime:
+
+```sh
+LDC_FLAGS="-L=-L/path/to/host/ldc/lib" tests/mixed/run.sh
+LDC=/path/to/host/ldc2 tests/stdcpp/run.sh
+```
+
 Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
 lifetime and escape analysis (path-insensitive move state only, no automatic
