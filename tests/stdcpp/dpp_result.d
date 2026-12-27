@@ -45,4 +45,15 @@ void main()
     auto mappedErr = bad.mapErr((string e) => cast(int) e.length);
     require(mappedErr.isErr && mappedErr.unwrapErr() == 4, "mapErr err");
     require(good.mapErr((string e) => cast(int) e.length).unwrap() == 20, "mapErr ok");
+
+    auto chained = good
+        .map((int x) => x + 1)
+        .andThen((int x) => x == 21 ? IntResult.ok(x * 2) : IntResult.err("bad"));
+    require(chained.isOk && chained.unwrap() == 42, "andThen chain");
+    auto failedChain = bad.andThen((int x) => IntResult.ok(x * 2));
+    require(failedChain.isErr && failedChain.unwrapErr() == "boom", "andThen err");
+
+    auto recovered = bad.orElse((string e) => IntResult.ok(cast(int) e.length));
+    require(recovered.isOk && recovered.unwrap() == 4, "orElse recover");
+    require(good.orElse((string e) => IntResult.ok(-1)).unwrap() == 20, "orElse ok");
 }
