@@ -130,3 +130,70 @@ void testBigint4dpp() {
 
 
 
+void testBigintX() {
+    alias U8 = BigintX!8;
+    alias S8 = BigintX!(8, true);
+    auto u = U8(250);
+    expect(u.toString(), "250", "u8 str");
+    expect((u + U8(10)).toString(), "4", "u8 wrap add");
+    expect((U8(0) - U8(1)).toString(), "255", "u8 wrap sub");
+    expect((-U8(1)).toString(), "255", "u8 neg");
+    expect((U8(200) * U8(2)).toString(), "144", "u8 wrap mul");
+    expect((~U8(5)).toString(), "250", "u8 not");
+    expect((U8(5) & U8(3)).toString(), "1", "u8 and");
+    expect((U8(5) | U8(3)).toString(), "7", "u8 or");
+    expect((U8(5) ^ U8(3)).toString(), "6", "u8 xor");
+    expect((U8(1) << 7).toString(), "128", "u8 shl");
+    expect((U8(1) << 8).toString(), "0", "u8 shl overflow");
+    expect((U8(255) >> 4).toString(), "15", "u8 shr");
+    expect(U8(200) > U8(100), true, "u8 cmp");
+    expect(U8.maxValue().toString(), "255", "u8 max");
+    expect(U8.minValue().toString(), "0", "u8 min");
+
+    auto s = S8(-1);
+    expect(s.toString(), "-1", "s8 -1");
+    expect(S8(127).toString(), "127", "s8 max");
+    expect(S8.minValue().toString(), "-128", "s8 min");
+    expect(S8.maxValue().toString(), "127", "s8 maxval");
+    expect((S8(100) + S8(30)).toString(), "-126", "s8 wrap add");
+    expect((S8(-128) - S8(1)).toString(), "127", "s8 wrap sub");
+    expect((S8(-7) / S8(3)).toString(), "-2", "s8 div");
+    expect((S8(-7) % S8(3)).toString(), "-1", "s8 mod");
+    expect((S8(-8) >> 1).toString(), "-4", "s8 sar");
+    expect((S8(-7) >> 1).toString(), "-4", "s8 sar neg");
+    expect((S8(-1) >> 10).toString(), "-1", "s8 sar full");
+    expect((S8(1) << 7).toString(), "-128", "s8 shl sign");
+    expect(S8(-1) < S8(0), true, "s8 cmp");
+    auto s200 = S8(200);
+    expect(s200.toString(), "-56", "s8 wrap ctor");
+    expect(s200.toBigint4dpp().toString(), "-56", "s8 bigint");
+    expect(s200.toUnsignedBigint().toString(), "200", "s8 raw");
+    expect(S8.fromString("-128").toString(), "-128", "s8 parse");
+    expect(U8.fromString("255").toString(), "255", "u8 parse");
+
+    // 1-bit and 65536-bit boundary types
+    alias U1 = BigintX!1;
+    expect((U1(1) + U1(1)).toString(), "0", "u1 add wrap");
+    expect(U1.maxValue().toString(), "1", "u1 max");
+    alias U16K = BigintX!65536;
+    alias S16K = BigintX!(65536, true);
+    auto big = U16K(1);
+    big = big << 65535;
+    expect(big.toString(16).length, 16384, "64k hex digits"); // 2^65535 hex = 1 followed by 16383 zeros => length 16384
+    expect(big.bitLength(), 65536, "64k bitlen");
+    expect((big + big).toString(), "0", "64k wrap add");
+    expect(S16K(-1).toString(), "-1", "64k signed -1");
+    expect(U16K.maxValue().bitLength(), 65536, "64k max bitlen");
+
+    // assignment ops and comparisons
+    u = U8(100); u += 100; expect(u.toString(), "200", "u8 addassign");
+    u *= 2; expect(u.toString(), "144", "u8 mulassign");
+    expect(U8(5) == U8(5), true, "u8 eq");
+    expect(U8(5) != U8(6), true, "u8 neq");
+    expect(U8(3) < 4, true, "u8 cmp int");
+    // cross type hash
+    expect(U8(3).toHash() == U8(3).toHash(), true, "hash");
+    writeln("BIGX_ALL_OK");
+}
+
+
