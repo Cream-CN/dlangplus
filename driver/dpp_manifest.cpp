@@ -568,4 +568,113 @@ static int compareSemVer(const SemVer &a, const SemVer &b)
     return comparePrerelease(a.prerelease, b.prerelease);
 }
 
+namespace {
+
+enum class ReqOp { Any, Eq, Gt, Ge, Lt, Le, Caret, Tilde };
+
+struct ReqPart
+{
+    ReqOp op;
+    SemVer version;
+};
+
+static bool parseRequirement(const std::string &input,
+                             std::vector<ReqPart> &out,
+                             std::string &err)
+{
+    std::string s = trim(input);
+    if (s.empty())
+    {
+        err = "empty version requirement";
+        return false;
+    }
+    out.clear();
+    if (s == "*")
+    {
+        out.push_back({ReqOp::Any, {}});
+        return true;
+    }
+    for (auto &rawPart : splitChar(s, ','))
+    {
+        std::string part = trim(rawPart);
+        if (part.empty())
+        {
+            err = "empty comparator in version requirement";
+            return false;
+        }
+        ReqOp op = ReqOp::Eq;
+        std::string versionStr = part;
+        if (part.rfind(">=", 0) == 0) { op = ReqOp::Ge; versionStr = part.substr(2); }
+        else if (part.rfind("<=", 0) == 0) { op = ReqOp::Le; versionStr = part.substr(2); }
+        else if (part.rfind(">", 0) == 0) { op = ReqOp::Gt; versionStr = part.substr(1); }
+        else if (part.rfind("<", 0) == 0) { op = ReqOp::Lt; versionStr = part.substr(1); }
+        else if (part.rfind("=", 0) == 0) { op = ReqOp::Eq; versionStr = part.substr(1); }
+        else if (part.rfind("^", 0) == 0) { op = ReqOp::Caret; versionStr = part.substr(1); }
+        else if (part.rfind("~", 0) == 0) { op = ReqOp::Tilde; versionStr = part.substr(1); }
+        versionStr = trim(versionStr);
+        SemVer v;
+        std::string verr;
+        if (!parseSemVer(versionStr, v, verr))
+        {
+            err = "invalid version `" + versionStr + "` in requirement: " + verr;
+            return false;
+        }
+        out.push_back({op, v});
+    }
+    return true;
+}
+
+static bool versionSatisfies(const SemVer &v, const std::vector<ReqPart> &req)
+{
+    for (const auto &part : req)
+    {
+        switch (part.op)
+        {
+        case ReqOp::Any: break;
+        case ReqOp::Eq:
+            if (compareSemVer(v, part.version) != 0) return false;
+            break;
+        case ReqOp::Gt:
+            if (compareSemVer(v, part.version) <= 0) return false;
+            break;
+        case ReqOp::Ge:
+            if (compareSemVer(v, part.version) < 0) return false;
+            break;
+        case ReqOp::Lt:
+            if (compareSemVer(v, part.version) >= 0) return false;
+            break;
+        case ReqOp::Le:
+            if (compareSemVer(v, part.version) > 0) return false;
+            break;
+        case ReqOp::Caret:
+            if (part.version.major > 0)
+            {
+                if (v.major != part.version.major || compareSemVer(v, part.version) < 0)
+                    return false;
+            }
+            else if (part.version.minor > 0)
+            {
+                if (v.major != 0 || v.minor != part.version.minor ||
+                    compareSemVer(v, part.version) < 0)
+                    return false;
+            }
+            else
+            {
+                if (v.major != 0 || v.minor != 0 || v.patch != part.version.patch ||
+                    compareSemVer(v, part.version) < 0)
+                    return false;
+            }
+            break;
+        case ReqOp::Tilde:
+            if (v.major != part.version.major || v.minor != part.version.minor ||
+                compareSemVer(v, part.version) < 0)
+                return false;
+            break;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
 } // namespace dpp
