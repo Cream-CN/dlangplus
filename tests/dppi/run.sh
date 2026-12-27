@@ -87,7 +87,6 @@ else
     fail=1
 fi
 
-
 if [ "$fail" -ne 0 ]; then
     echo "$count tests: FAILED"
     exit 1
