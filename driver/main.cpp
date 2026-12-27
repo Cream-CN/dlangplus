@@ -1282,6 +1282,57 @@ static bool loadDppManifest(const Strings &files) {
   return true;
 }
 
+static std::string findDppMixedCompiler(bool isCpp) {
+  std::string explicitPath;
+  if (isCpp)
+    explicitPath = opts::dppMixedCXX;
+  else
+    explicitPath = opts::dppMixedCC;
+
+  auto tryFind = [](const std::string &name) -> std::string {
+    auto result = llvm::sys::findProgramByName(name);
+    return result ? result.get() : std::string();
+  };
+
+  if (!explicitPath.empty()) {
+    const std::string resolved = tryFind(explicitPath);
+    if (resolved.empty()) {
+      error(Loc(), "--dpp-mixed: cannot find %s compiler `%s`",
+            isCpp ? "C++" : "C", explicitPath.c_str());
+      fatal();
+    }
+    return resolved;
+  }
+
+  const char *envVar = isCpp ? "DPP_CXX" : "DPP_CC";
+  std::vector<std::string> candidates;
+  if (const char *fromEnv = getenv(envVar); fromEnv && *fromEnv)
+    candidates.push_back(fromEnv);
+  if (isCpp) {
+    candidates.insert(candidates.end(), {"clang++", "g++", "c++"});
+  } else {
+    candidates.insert(candidates.end(), {"clang", "gcc", "cc"});
+  }
+
+  for (const auto &candidate : candidates) {
+    const std::string resolved = tryFind(candidate);
+    if (!resolved.empty()) {
+      if (global.params.v.verbose)
+        message("mixed     using %s compiler `%s`", isCpp ? "C++" : "C",
+                resolved.c_str());
+      return resolved;
+    }
+  }
+
+  error(Loc(),
+        "--dpp-mixed: cannot find a %s compiler (tried %s); install Clang/GCC "
+        "or pass %s / set $%s",
+        isCpp ? "C++" : "C",
+        isCpp ? "clang++, g++, c++" : "clang, gcc, cc",
+        isCpp ? "--dpp-mixed-cxx" : "--dpp-mixed-cc", envVar);
+  fatal();
+}
+
 int cppmain() {
   exe_path::initialize(allArguments[0]);
 
