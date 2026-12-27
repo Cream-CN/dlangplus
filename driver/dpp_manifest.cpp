@@ -1077,4 +1077,25 @@ bool parseLockfile(const std::string &path,
     return true;
 }
 
+bool loadAndValidatePackage(const std::string &manifestPath,
+                            const ManifestOptions &options,
+                            PackageManifest &root,
+                            std::vector<std::string> &errors)
+{
+    size_t before = errors.size();
+    if (!parseManifestFile(manifestPath, root, errors))
+        return false;
+
+    GraphValidator validator(options, errors);
+    validator.rootDir = root.directory;
+    validator.visiting[manifestPath] = true;
+    validator.visitPackage(root);
+    validator.visiting[manifestPath] = false;
+    validator.done[manifestPath] = true;
+    validator.loaded[manifestPath] = root;
+    validator.validateLockfile(options.lockfilePath);
+
+    return errors.size() == before;
+}
+
 } // namespace dpp
