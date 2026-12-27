@@ -255,5 +255,12 @@ check_fail lockfile_write_missing_vendor 'dependency `ghost` is not vendored' \
     "$LDC" --dpp-manifest=no_vendor/dpp.toml --dpp-manifest-only --dpp-lock-write
 count=$((count + 1))
 
+if [ ! -f no_vendor/dpp.lock ]; then
+    echo "PASS lockfile_not_written_on_error"
+else
+    echo "FAIL lockfile_not_written_on_error"
+    fail=1
+fi
+
 echo "D++ library management tests: $count passed"
 exit "$fail"
