@@ -646,6 +646,15 @@ cl::opt<bool, true> WdeprecatedNoGC(
     "Wdeprecated-nogc", cl::ZeroOrMore,
     cl::desc("D++: warn when the redundant @nogc attribute is used"),
     cl::location(global.params.dppWarnDeprecatedNoGC));
+cl::opt<std::string> dppManifest(
+    "dpp-manifest", cl::ZeroOrMore, cl::value_desc("path"),
+    cl::desc("D++: use <path> as the package manifest (dpp.toml)"));
+cl::opt<bool> dppManifestOnly(
+    "dpp-manifest-only", cl::ZeroOrMore,
+    cl::desc("D++: validate the package manifest and exit"));
+cl::opt<std::string> dppLockfile(
+    "dpp-lock", cl::ZeroOrMore, cl::value_desc("path"),
+    cl::desc("D++: use <path> as the package lockfile"));
 
 cl::opt<bool> fNoModuleInfoLocalClasses(
     "fno-moduleinfo-localclasses", cl::ZeroOrMore,
