@@ -220,5 +220,7 @@ else
     fail=1
 fi
 
+check_ok lockfile_written_validates "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only
+
 echo "D++ library management tests: $count passed"
 exit "$fail"
