@@ -1582,11 +1582,15 @@ int cppmain() {
 
   loadAllPlugins();
 
+  compileDppMixedSources(files);
+
   const int status = mars_tryMain(global.params, files);
 
   // try to remove the temp objects dir if created for -cleanup-obj
   if (!tempObjectsDir.empty())
     llvm::sys::fs::remove(tempObjectsDir);
+  if (!dppMixedObjectsDir.empty())
+    llvm::sys::fs::remove(dppMixedObjectsDir);
 
   llvm::llvm_shutdown();
 
