@@ -197,6 +197,38 @@ void testBigintX() {
 }
 
 
+Bigint4dpp makeKaratsubaFixture(size_t limbs, uint c)
+{
+    Bigint4dpp x;
+    foreach (i; 0 .. limbs)
+    {
+        x.mul2Exp(32);
+        x.addUi(((i * 2654435761u + c) & 0xffffffffu) | 1u);
+    }
+    return x;
+}
+
+void testKaratsuba()
+{
+    auto a = makeKaratsubaFixture(40, 12345u);
+    auto b = makeKaratsubaFixture(40, 67890u);
+    expect((a * b).toString(16),
+        "31f55e1058e4634a9a0cf662571ee27db558d4dfd9fe182b26bb1391c0d311bd09f279d9275b5d263e4da246b079146fa31c60d73b7ad22cdb40cf93a7b1a3c60279b5de10db172df815ae4719d9466d9b65c637de6af8e908278ba33ddec92de13d189317848b3905f5079c0e3e591355a066243dcafa20ebfcc21e857908f16bec3593c498597fb4bd5b1c9e0b05d4a5c1401c2d8fd5545ab57285527480782eafb10e43e25970fb768b42651283005b779319480c69e53a7aa7399c28f9697cc10044b700aae3b4520afc845b5cfd01ddf36096407c72512c98169c08f48f867f31bfeb4d3eab33dd2d1b6fd5396d089f75700de21d765a5e8417577b578814e237ba6d5113a0ca31fd173b2b306829a6bf74a54ae67f88d8f82d3db7a2a5d39085ea252190db9bd4d56847508fc890fed1ee8885d80e08a6f4d9",
+        "karatsuba 40x40 limbs");
+    auto c = makeKaratsubaFixture(70, 111u);
+    auto d = makeKaratsubaFixture(45, 222u);
+    expect((c * d).toString(16),
+        "617fce2a0e198fbd6576a669b9c7376f6962680ed5b899f74f2df2693739d313de3a6137a45bc214e936575aff09464a441eb42319f40294d0de56dfca6612b356d75b4fd67055f5a8b864541ffdabab9bcc8dab6e722f93f624b6a59479848f99acbe92661089ee59174852c5221f0009ac6fa579125f83717d13da548eee59727414412b92aad1df4813bae008743c8d3e2e0639546658426742730a262405e0ae305127c5c9042f7b135f584434a3011bf9acf0c40edd08df0784bdf150529b6a4c587ae166fb977034d6b51b8317971484907a1dd62f867ba97da89eccf1f32da39e3fb598e7c957416954166a50a322466ff33f72b56cb020a9fbe41ec4b38800570826320f85291700034b7c5645b894e488fe5162fd8f251ea361efcc5b2a4ac7926058f070819b43b416d84c0175c28f0267f057c050560ddb77d366349e01bc392c03f010b05afe79a0cd7218640dd096b7e2a4990d419f0fe7d8ebf0cb41e6a90f5c4419809120147902117151619dd9b2764ff22035d8ab0d4e63fa0c594d4c65364982f77eb40b0d556d0c593b714526f74b5a0b7eac3b6a7fbfdee393e1b1b19ac694c32dc9f5516fcbfb20e1c9646b4a4cd5d65bdbf8e1acc1d733316610d7",
+        "karatsuba 70x45 limbs");
+    // Signed add/sub also exercise the copy-free paths.
+    auto e = makeKaratsubaFixture(35, 99u);
+    auto f = makeKaratsubaFixture(20, 7u);
+    e = -e;
+    auto g = e;
+    g.add(f);
+    expect((g - f).cmp(e), 0, "add/sub large signed");
+}
+
 void testDivisionFuzz()
 {
     ulong seed = 88172645463325252UL;
