@@ -62,8 +62,11 @@ implements the following subset:
   are rejected outside an explicit `@usegc` context.
 - `@usegc` on functions, declarations (`@usegc:`) and statement blocks, with
   `region` / `generational` / `incremental` / `default` / `none` variants
-  (`none` behaves like `@nogc`). Runtime and standard library modules are
-  temporarily exempt from the default policy so Phobos/druntime keep building.
+  (`none` behaves like `@nogc`). Declaration-level `@attribute:` forms
+  (including `@usegc:`, `@safe:`, `@trusted:` and `@unsafe:`) apply to every
+  following declaration in the enclosing scope. Runtime and standard library
+  modules are temporarily exempt from the default policy so Phobos/druntime
+  keep building.
 - `-legacy-d` restores legacy D behavior, `-transition` downgrades D++ policy
   errors to warnings, `-Wdeprecated-nogc` warns on `@nogc`, and
   `-warn-redundant-usegc` warns when an `@usegc` function performs no GC
@@ -93,7 +96,10 @@ implements the following subset:
   `double` to `float`, `long` to `double`, and signed/unsigned changes that
   cannot represent the source range) are rejected by default; use an explicit
   `cast` or `to!`. `-Wnarrowing` downgrades the diagnostic to a warning,
-  `-legacy-d` disables the check, and `@unsafe` regions opt out.
+  `-legacy-d` disables the check, and `@unsafe` regions opt out. The
+  compiler-inserted integral-to-`size_t` conversions for array subscripts
+  and slice bounds are not diagnosed, so ordinary `a[i]` / `a[lo .. hi]`
+  indexing keeps working.
 - `-exceptions=off` rejects `throw` and `try`/`catch` at compile time.
 - `-contracts=release` keeps function pre- and post-conditions enabled when
   compiling with `-release` (equivalent to `--enable-contracts=true`).
@@ -215,8 +221,13 @@ regular `std/*.d` Phobos build glob:
   and shifts.
 - `std.realinf`: arbitrary precision binary floating point (`RealInf`) with
   per-value precision (default 256 bits), nearest-even rounding, exact decimal
-  parsing/formatting, the four basic operations, `sqrt`, integer powers,
-  comparisons, and IEEE-style zero/infinity/NaN values.
+  parsing/formatting, the four basic operations and scalar operands, `sqrt`,
+  integer and real powers (`pow`), comparisons, IEEE-style zero/infinity/NaN
+  values, and elementary transcendental functions: constants `pi`/`e`,
+  `exp`, `ln`/`log`/`log10`/`log2`, `sin`/`cos`/`tan`,
+  `asin`/`acos`/`atan`, `sinh`/`cosh`/`tanh`, plus free-function `exp(x)`.
+  The exponent field is exposed as `binaryExp` (so it does not collide with
+  the `exp()` method).
 - `std.blas4dpp`: a compact quasi-Level-3 BLAS covering real and complex
   `gemm`, `symm`, `hemm`, `syrk`, `herk`, `syr2k`, `her2k`, `trmm` and `trsm`
   for single/double precision. It exports OpenBLAS-compatible Fortran symbols
