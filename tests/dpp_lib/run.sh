@@ -1,0 +1,86 @@
+#!/bin/sh
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+LDC=${LDC:-"$ROOT/build/bin/ldc2"}
+TMP=${TMPDIR:-/tmp}/dlangplus-dpp-lib-tests-$$
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP"
+cd "$TMP"
+
+fail=0
+count=0
+
+write_manifest() {
+    path=$1
+    name=$2
+    version=$3
+    capabilities=$4
+    : > "$path"
+    printf '%s\n' "name = \"$name\"" >> "$path"
+    printf '%s\n' "version = \"$version\"" >> "$path"
+    printf '%s\n' 'target = "x86_64-linux"' >> "$path"
+    printf '%s\n' "capabilities = $capabilities" >> "$path"
+}
+
+check_ok() {
+    label=$1
+    shift
+    log="$TMP/$label.log"
+    count=$((count + 1))
+    if "$@" >"$log" 2>&1; then
+        echo "PASS $label"
+    else
+        echo "FAIL $label: expected success"
+        cat "$log"
+        fail=1
+    fi
+}
+
+check_fail() {
+    label=$1
+    needle=$2
+    shift 2
+    log="$TMP/$label.log"
+    count=$((count + 1))
+    if "$@" >"$log" 2>&1; then
+        echo "FAIL $label: expected failure"
+        cat "$log"
+        fail=1
+    elif ! grep -F -- "$needle" "$log" >/dev/null; then
+        echo "FAIL $label: missing expected error: $needle"
+        cat "$log"
+        fail=1
+    else
+        echo "PASS $label (expected error)"
+    fi
+}
+
+cat > main_plain.d <<'D'
+module main_plain;
+int value() { return 1; }
+D
+
+cat > main_usegc.d <<'D'
+module main_usegc;
+@usegc void allocation() { auto p = new int(1); }
+D
+
+cat > main_unsafe_gc.d <<'D'
+module main_unsafe_gc;
+@unsafe void allocation() { auto p = new int(1); }
+D
+
+# 1. Valid top-level manifest.
+mkdir -p valid_top
+cat > valid_top/dpp.toml <<'T'
+name = "demo"
+version = "1.0.0"
+target = "x86_64-linux"
+capabilities = ["no-gc", "needs-io"]
+T
+check_ok valid_top_manifest_only "$LDC" --dpp-manifest=valid_top/dpp.toml --dpp-manifest-only
+
+
+echo "D++ library management tests: $count passed"
+exit "$fail"
