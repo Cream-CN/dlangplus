@@ -71,6 +71,22 @@ check_fail "reject_unittest" "unittest" "$LDC" -c "$TMP/bad2.dppi" -of="$TMP/bad
 printf 'module bad3;\nstatic this() {}\n' > "$TMP/bad3.dppi"
 check_fail "reject_static_ctor" "static constructors/destructors" "$LDC" -c "$TMP/bad3.dppi" -of="$TMP/bad3.o"
 
+mkdir -p "$TMP/pkg/pkg"
+printf 'module pkg;\nint g();\n' > "$TMP/pkg/pkg/package.dppi"
+printf 'import pkg;\nint h() { return g(); }\n' > "$TMP/pkg/use.d"
+check_ok "package_dppi_lookup" "$LDC" -I="$TMP/pkg" -c "$TMP/pkg/use.d" -of="$TMP/pkg/use.o"
+
+mkdir -p "$TMP/legacy"
+printf 'module legacy;\nint f() { return 1; }\n' > "$TMP/legacy/legacy.d"
+(cd "$TMP/legacy" && "$LDC" -H -c -o- legacy.d) >"$TMP/legacy.log" 2>&1 || { cat "$TMP/legacy.log"; fail=1; }
+count=$((count + 1))
+if [ -f "$TMP/legacy/legacy.di" ] && [ ! -f "$TMP/legacy/legacy.dppi" ]; then
+    echo "PASS legacy_di_output_unchanged"
+else
+    echo "FAIL legacy_di_output_unchanged"
+    fail=1
+fi
+
 
 if [ "$fail" -ne 0 ]; then
     echo "$count tests: FAILED"
