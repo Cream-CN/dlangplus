@@ -226,6 +226,27 @@ void testCommonInterfaces() {
     expect(series(exp(x), x, 0, 5).toString(),
            "x**4/24 + x**3/6 + x**2/2 + x + 1", "series exp");
 
+    expect(together(1 / x + 1 / y).toString(), "(x + y)/(x*y)", "together");
+    expect(apart((2 * x + 3) / ((x + 1) * (x + 2)), x).toString(),
+           "1/(x + 1) + 1/(x + 2)", "apart");
+    expect(collect((x + 1) ^^ 2 + y * x, x).toString(),
+           "x**2 + x*(y + 2) + 1", "collect");
+    expect(trigsimp(sin(x) ^^ 2 + cos(x) ^^ 2 + x).toString(), "x + 1", "trigsimp");
+    expect(powsimp(parse("(x*y)**2")).toString(), "x**2*y**2", "powsimp");
+    expect(ratsimp((x ^^ 2 - 1) / (x - 1)).toString(), "x + 1", "ratsimp");
+
+    auto p = as_poly(x ^^ 3 - 6 * x ^^ 2 + 11 * x - 6, x);
+    expect(p.degree() == 3, "Poly degree");
+    expect(p.LC().toString(), "1", "Poly LC");
+    expect(p.coeff(2).toString(), "-6", "Poly coeff");
+    expect(p.coeffs().length == 4 && p.coeffs()[0].toString() == "1" &&
+           p.coeffs()[3].toString() == "-6", "Poly coeffs");
+    expect(p.allCoeffs().length == 4 && p.allCoeffs()[1].toString() == "-6",
+           "Poly allCoeffs");
+    expect(p.factor().toString(), "(x - 3)*(x - 2)*(x - 1)", "Poly factor");
+    expect(p.eval(2).toString(), "0", "Poly eval");
+    expect(p.asExpr().toString(), "x**3 - 6*x**2 + 11*x - 6", "Poly asExpr");
+
 void main() {
     testConstructorsAndPrinting();
     testExpandFactorSimplify();
