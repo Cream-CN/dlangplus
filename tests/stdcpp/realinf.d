@@ -59,3 +59,52 @@ void testRealinfBasic() {
 
 
 
+void testRealinfAdvanced() {
+    auto one = RealInf.fromLong(1, 256);
+    auto seven = RealInf.fromLong(7, 256);
+    expect((one / seven).toDecimalString(75), "1.42857142857142857142857142857142857142857142857142857142857142857142857143e-1", "1/7 75");
+    expect(RealInf.fromLong(2, 256).sqrt().toDecimalString(75), "1.41421356237309504880168872420969807856967187537694807317667973799073247846e+0", "sqrt2 75");
+    auto x = RealInf.fromString("1.0001", 256).pow(1000);
+    expect(x.toDecimalString(60), "1.10516539260323269724018424010905853746478941966494967340366e+0", "pow");
+    // roundtrip
+    auto r = RealInf.fromString("1.42857142857142857142857142857142857142857142857142857142857142857142857143e-1", 256);
+    expect(r.toDecimalString(75), "1.42857142857142857142857142857142857142857142857142857142857142857142857143e-1", "roundtrip");
+    // precision 1024: 1/3 to 150 digits (1024 bits ~ 308 digits)
+    auto third = RealInf.fromLong(1, 1024) / RealInf.fromLong(3, 1024);
+    string t = third.toDecimalString(150);
+    foreach (i; 2 .. 150)
+        if (t[i] != '3' && t[i] != '.') { writeln("FAIL 1/3 digit ", i, " ", t[i]); assert(0); }
+    expect(t[0 .. 3], "3.3", "1/3 1024 prefix");
+    // exponent disparity
+    auto big = RealInf.fromString("1e100", 256);
+    auto small = RealInf.fromLong(1, 256);
+    expect((big + small).toDecimalString(20), "1.0000000000000000000e+100", "exp disparity");
+    expect((big - small).toDecimalString(20), "1.0000000000000000000e+100", "exp disparity sub");
+    auto z = (big + small) - big;
+    // z should be 0 after rounding big+small == big
+    if (!z.isZero()) { writeln("FAIL cancellation got ", z); assert(0); }
+    // negative cancellation
+    auto n = RealInf.fromLong(-5, 256) + RealInf.fromLong(5, 256);
+    if (!n.isZero()) { writeln("FAIL neg cancel"); assert(0); }
+    // tiny + big
+    auto tiny = RealInf.fromString("1e-100", 256);
+    expect((small + tiny).toDecimalString(20), "1.0000000000000000000e+0", "tiny lost");
+    // precision rounding 2/3 at 8 bits -> 0.10101011b = 0.66796875
+    auto p8 = RealInf.fromLong(2, 8) / RealInf.fromLong(3, 8);
+    expect(p8.toDecimalString(10), "6.679687500e-1", "8-bit 2/3");
+    // direct decimal of known power of two
+    auto pow2 = RealInf.fromLong(1, 64) * RealInf.fromLong(2, 64).pow(10);
+    expect(pow2.toDecimalString(5), "1.0240e+3", "pow2");
+    // special values formatting
+    expect(RealInf.infinity(true).toString(), "-inf", "inf str");
+    expect(RealInf.nan().toString(), "nan", "nan str");
+    // fromDouble roundtrip
+    double[] vals = [1.0, -2.5, 0.1, 3.141592653589793, 1e300, 1e-300];
+    foreach (v; vals) {
+        auto rv = RealInf.fromDouble(v, 256);
+        double back = rv.toDouble();
+        if (back != v) { writeln("FAIL double roundtrip ", v, " got ", back); assert(0); }
+    }
+    writeln("REALINF_ADV_OK");
+}
+
