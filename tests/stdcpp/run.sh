@@ -45,7 +45,7 @@ run_case() {
     shift
     log=$TMP/$label.log
     if "$LDC" -I="$ROOT/runtime/phobos" "$@" "$src" -of="$out" >"$log" 2>&1 && "$out" >>"$log" 2>&1; then
-        if grep -q "${label}_ALL_OK\|BLAS4DPP_ALL_OK\|REALINF_ALL_OK\|BIGINT4DPP_ALL_OK" "$log"; then
+        if grep -q "${label}_ALL_OK\|SYMPY4DPP_ALL_OK\|BLAS4DPP_ALL_OK\|REALINF_ALL_OK\|BIGINT4DPP_ALL_OK" "$log"; then
             echo "PASS $label"
         else
             echo "PASS $label (exit 0)"
