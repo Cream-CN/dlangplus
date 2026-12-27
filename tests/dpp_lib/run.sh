@@ -178,6 +178,22 @@ check_fail package_dependency_cycle 'D++ package dependency cycle detected: foo 
 # Restore bar manifest without the cycle for later tests.
 write_manifest vendor_pkg/vendor/bar/dpp.toml bar 2.1.4 '["no-gc"]'
 
+# 16-18. Capability consistency with source-level @usegc.
+mkdir -p src_nogc src_missing_usegc src_needs_usegc
+write_manifest src_nogc/dpp.toml nogc_pkg 1.0.0 '["no-gc"]'
+write_manifest src_missing_usegc/dpp.toml plain_pkg 1.0.0 '["no-gc"]'
+write_manifest src_needs_usegc/dpp.toml usegc_pkg 1.0.0 '["needs-usegc"]'
+check_fail usegc_in_no_gc_package '`@usegc` is not allowed in package declaring the `no-gc` capability' \
+    "$LDC" --dpp-manifest=src_nogc/dpp.toml -c main_usegc.d -of=/dev/null
+check_fail gc_in_no_gc_package_even_unsafe 'not allowed in a package declaring the `no-gc` capability' \
+    "$LDC" --dpp-manifest=src_nogc/dpp.toml -c main_unsafe_gc.d -of=/dev/null
+# A no-gc package cannot declare needs-usegc (conflict is caught first), so use a
+# package without no-gc for the undeclared-capability case.
+write_manifest src_missing_usegc/dpp.toml plain_pkg 1.0.0 '["needs-io"]'
+check_fail usegc_without_capability '`@usegc` requires the `needs-usegc` capability to be declared in dpp.toml' \
+    "$LDC" --dpp-manifest=src_missing_usegc/dpp.toml -c main_usegc.d -of=/dev/null
+check_ok usegc_with_capability "$LDC" --dpp-manifest=src_needs_usegc/dpp.toml -c main_usegc.d -of=/dev/null
+
 
 echo "D++ library management tests: $count passed"
 exit "$fail"
