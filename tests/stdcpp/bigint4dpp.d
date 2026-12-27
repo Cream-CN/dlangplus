@@ -197,3 +197,22 @@ void testBigintX() {
 }
 
 
+void testDivisionFuzz()
+{
+    ulong seed = 88172645463325252UL;
+    ulong rnd() { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; return seed; }
+    foreach (iter; 0 .. 200)
+    {
+        Bigint4dpp a = Bigint4dpp.fromUlong(rnd() >> (rnd() % 40));
+        Bigint4dpp b = Bigint4dpp.fromUlong(rnd() >> (rnd() % 40));
+        foreach (k; 0 .. (rnd() % 5)) { a.mulUi(1000000007); a.addUi(rnd() % 1000); }
+        foreach (k; 0 .. (rnd() % 4)) { b.mulUi(1000000007); b.addUi(rnd() % 1000); }
+        if (b.isZero()) continue;
+        Bigint4dpp q, r;
+        a.tdivQR(b, q, r);
+        Bigint4dpp check = q; check.mul(b); check.add(r);
+        if (check.cmp(a) != 0 || r.cmpAbs(b) >= 0)
+            assert(0, "random division check failed");
+    }
+}
+
