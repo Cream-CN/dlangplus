@@ -1064,4 +1064,17 @@ bool parseManifestFile(const std::string &path,
     return errors.size() == before;
 }
 
+bool parseLockfile(const std::string &path,
+                   std::vector<std::pair<std::string, std::string>> &resolved,
+                   std::vector<std::string> &errors)
+{
+    std::map<std::string, LockEntry> entries;
+    if (!parseLockfileImpl(path, entries, errors))
+        return false;
+    resolved.clear();
+    for (const auto &entry : entries)
+        resolved.emplace_back(entry.first, entry.second.version);
+    return true;
+}
+
 } // namespace dpp
