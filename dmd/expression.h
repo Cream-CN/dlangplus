@@ -872,6 +872,7 @@ public:
     unsigned char mod;          // MODxxxxx
     d_bool trusted; // assume cast is safe
     Expression* lowering;
+    d_bool implicit; // D++: cast inserted by implicitCastTo, not written by user
 
     CastExp *syntaxCopy() override;
 

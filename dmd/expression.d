@@ -2657,6 +2657,7 @@ extern (C++) final class CastExp : UnaExp
     ubyte mod = cast(ubyte)~0;  // MODxxxxx
     bool trusted; // assume cast is safe
     Expression lowering;
+    bool implicit; // D++: cast inserted by implicitCastTo, not written by user
 
     extern (D) this(Loc loc, Expression e, Type t) @safe
     {
@@ -2674,7 +2675,9 @@ extern (C++) final class CastExp : UnaExp
 
     override CastExp syntaxCopy()
     {
-        return to ? new CastExp(loc, e1.syntaxCopy(), to.syntaxCopy()) : new CastExp(loc, e1.syntaxCopy(), mod);
+        CastExp ce = to ? new CastExp(loc, e1.syntaxCopy(), to.syntaxCopy()) : new CastExp(loc, e1.syntaxCopy(), mod);
+        ce.implicit = implicit;
+        return ce;
     }
 
     override void accept(Visitor v)
