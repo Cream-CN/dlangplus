@@ -383,7 +383,7 @@ void parseCommandLine(Strings &sourceFiles) {
   global.params.dihdr.dir = opts::fromPathString(hdrDir);
   global.params.dihdr.name = opts::fromPathString(hdrFile);
   global.params.dihdr.doOutput |=
-      global.params.dihdr.dir.length || global.params.dihdr.name.length;
+      global.params.dihdr.dir.length || global.params.dihdr.name.length || dppDppi;
 
   global.params.cxxhdr.dir = opts::fromPathString(cxxHdrDir);
   global.params.cxxhdr.name = opts::fromPathString(cxxHdrFile);
@@ -511,6 +511,7 @@ void parseCommandLine(Strings &sourceFiles) {
         char const *ext = FileName::ext(name);
         if (ext && !FileName::equals(ext, mars_ext.ptr) &&
             !FileName::equals(ext, hdr_ext.ptr) &&
+            !FileName::equals(ext, dppi_ext.ptr) &&
             !FileName::equals(ext, i_ext.ptr) &&
             !FileName::equals(ext, h_ext.ptr) &&
             !FileName::equals(ext, c_ext.ptr)) {
