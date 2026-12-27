@@ -247,6 +247,25 @@ void testCommonInterfaces() {
     expect(p.eval(2).toString(), "0", "Poly eval");
     expect(p.asExpr().toString(), "x**3 - 6*x**2 + 11*x - 6", "Poly asExpr");
 
+    auto roots = solve(Eq(x ^^ 2, 4), x);
+    expect(roots.length == 2 && roots[0].toString() == "-2" && roots[1].toString() == "2",
+           "Eq solve");
+    auto eq = Eq(x ^^ 2, 4);
+    expect(lhs(eq) == x ^^ 2 && rhs(eq) == integer(4), "Eq lhs/rhs");
+
+    expect(((x + 1) ^^ 2 / (y - 1)).latex(), "\\frac{\\left(x + 1\\right)^{2}}{y - 1}",
+           "latex");
+    expect((x + 1).srepr(), "Add(Integer(1), Symbol('x'))", "srepr");
+    expect((x * y + sin(x)).freeSymbols().length == 2, "freeSymbols");
+    expect((x + 1).atoms().length == 2, "atoms");
+    expect(((x + 1) ^^ 2).countOps() == 5, "countOps");
+
+    expect((x + y).subs(x, 10).toString(), "y + 10", "subs long");
+    expect(((x + 1) ^^ 2).expand().toString(), "x**2 + 2*x + 1", "method expand");
+    expect(((x ^^ 2 - 1) / (x - 1)).simplify().toString(), "x + 1", "method simplify");
+    expect(((x + 1) ^^ 2).diff(x).toString(), "2*x + 2", "method diff");
+    expect((1 / (1 + x)).integrate(x).toString(), "log(x + 1)", "method integrate");
+
 void main() {
     testConstructorsAndPrinting();
     testExpandFactorSimplify();
