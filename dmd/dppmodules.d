@@ -39,23 +39,10 @@ private string dppDupCString(const(char)* p)
     return p[0 .. strlen(p)].idup;
 }
 
-/// Same exemption set as `-check-trusted`: runtime/std modules are part of
-/// the trusted baseline and are omitted from user-facing metadata.
-private bool dppMetadataExemptModule(string moduleName)
-{
-    static immutable string[] prefixes = ["std.", "core.", "rt.", "ldc.", "etc."];
-    foreach (prefix; prefixes)
-    {
-        if (moduleName.length >= prefix.length && moduleName[0 .. prefix.length] == prefix)
-            return true;
-    }
-    return moduleName == "object";
-}
-
 /// Record a `@trusted("reason")` annotation for `--dpp-metadata`.
 extern (D) void dppRecordTrusted(string moduleName, string fileName, Loc loc, string reason)
 {
-    if (!global.params.dppMetadataPath || dppMetadataExemptModule(moduleName))
+    if (!global.params.dppMetadataPath)
         return;
     dppMetadataAnnotations ~= DppMetadataAnnotation(
         moduleName, fileName, loc.linnum(), loc.charnum(),
@@ -66,7 +53,7 @@ extern (D) void dppRecordTrusted(string moduleName, string fileName, Loc loc, st
 extern (D) void dppRecordTemplate(string moduleName, string fileName, Loc loc,
     const(char)* name, const(char)* reason, const(char)* doc)
 {
-    if (!global.params.dppMetadataPath || dppMetadataExemptModule(moduleName))
+    if (!global.params.dppMetadataPath || (!reason && !doc))
         return;
     dppMetadataAnnotations ~= DppMetadataAnnotation(
         moduleName, fileName, loc.linnum(), loc.charnum(),
@@ -76,23 +63,92 @@ extern (D) void dppRecordTemplate(string moduleName, string fileName, Loc loc,
 private void dppWriteJsonString(FILE* f, string s)
 {
     fputc('"', f);
-    foreach (ubyte c; cast(const(ubyte)[]) s)
+    const(ubyte)[] bytes = cast(const(ubyte)[]) s;
+    size_t i = 0;
+    while (i < bytes.length)
     {
-        switch (c)
+        const ubyte c = bytes[i];
+        if (c < 0x80)
         {
-        case '"': fputs("\\\"", f); break;
-        case '\\': fputs("\\\\", f); break;
-        case '\n': fputs("\\n", f); break;
-        case '\r': fputs("\\r", f); break;
-        case '\t': fputs("\\t", f); break;
-        case '\b': fputs("\\b", f); break;
-        case '\f': fputs("\\f", f); break;
-        default:
-            if (c < 0x20)
-                fprintf(f, "\\u%04x", c);
-            else
-                fputc(c, f);
-            break;
+            switch (c)
+            {
+            case '"': fputs("\\\"", f); break;
+            case '\\': fputs("\\\\", f); break;
+            case '\n': fputs("\\n", f); break;
+            case '\r': fputs("\\r", f); break;
+            case '\t': fputs("\\t", f); break;
+            case '\b': fputs("\\b", f); break;
+            case '\f': fputs("\\f", f); break;
+            default:
+                if (c < 0x20)
+                    fprintf(f, "\\u%04x", cast(uint) c);
+                else
+                    fputc(c, f);
+                break;
+            }
+            i++;
+            continue;
+        }
+
+        // Preserve valid UTF-8 sequences; escape stray bytes so that the
+        // emitted metadata is always syntactically valid UTF-8 JSON.
+        size_t seqLen;
+        uint cp;
+        if (c >= 0xC2 && c <= 0xDF)
+        {
+            seqLen = 2;
+            cp = c & 0x1F;
+        }
+        else if (c >= 0xE0 && c <= 0xEF)
+        {
+            seqLen = 3;
+            cp = c & 0x0F;
+        }
+        else if (c >= 0xF0 && c <= 0xF4)
+        {
+            seqLen = 4;
+            cp = c & 0x07;
+        }
+        else
+        {
+            seqLen = 0;
+            cp = 0;
+        }
+
+        bool valid = seqLen != 0 && i + seqLen <= bytes.length;
+        if (valid)
+        {
+            foreach (j; 1 .. seqLen)
+            {
+                const ubyte b = bytes[i + j];
+                if ((b & 0xC0) != 0x80)
+                {
+                    valid = false;
+                    break;
+                }
+                cp = (cp << 6) | (b & 0x3F);
+            }
+        }
+        if (valid)
+        {
+            if ((seqLen == 2 && cp < 0x80) ||
+                (seqLen == 3 && cp < 0x800) ||
+                (seqLen == 4 && cp < 0x10000) ||
+                cp > 0x10FFFF ||
+                (cp >= 0xD800 && cp <= 0xDFFF))
+                valid = false;
+        }
+
+        if (valid)
+        {
+            foreach (j; 0 .. seqLen)
+                fputc(bytes[i + j], f);
+            i += seqLen;
+        }
+        else
+        {
+            fprintf(f, "\\u%04x", cast(uint) c);
+            i++;
         }
     }
     fputc('"', f);
