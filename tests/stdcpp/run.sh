@@ -64,6 +64,27 @@ run_case REALINF "$ROOT/tests/stdcpp/realinf.d" \
     "$ROOT/runtime/phobos/std/realinf.d"
 run_case BLAS4DPP "$ROOT/tests/stdcpp/blas4dpp.d" \
     "$ROOT/runtime/phobos/std/blas4dpp.d"
+run_case SYMPY4DPP "$ROOT/tests/stdcpp/sympy4dpp.d" \
+    "$ROOT/runtime/phobos/std/sympy4dpp.d" \
+    -L=-L"$SYMPY_LIB"
+
+# C ABI smoke test: compile the C client separately, then link with the C++
+# static library through the C++ linker driver.
+count=$((count + 1))
+sp4c_obj=$TMP/sympy4dpp_c_test.o
+sp4c_out=$TMP/sympy4dpp_c_test
+sp4c_log=$TMP/sympy4dpp_c_test.log
+if "$CC" -std=c11 -Wall -Wextra -I"$ROOT/runtime/phobos/etc/sympy4dpp" \
+        -c "$ROOT/tests/stdcpp/sympy4dpp_c.c" -o "$sp4c_obj" >"$sp4c_log" 2>&1 &&
+   "$CXX" "$sp4c_obj" -L"$SYMPY_LIB" -lsympy4dpp -lm -o "$sp4c_out" >>"$sp4c_log" 2>&1 &&
+   "$sp4c_out" >>"$sp4c_log" 2>&1 &&
+   grep -q "SYMPY4DPP_C_ALL_OK" "$sp4c_log"; then
+    echo "PASS SYMPY4DPP_C"
+else
+    echo "FAIL SYMPY4DPP_C"
+    cat "$sp4c_log"
+    fail=1
+fi
 
 echo "$count test suites"
 exit "$fail"
