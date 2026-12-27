@@ -328,6 +328,9 @@ struct Param
     d_bool dppTransition;           // -transition: warn instead of rejecting implicit GC usage
     d_bool dppWarnRedundantUseGC;   // -warn-redundant-usegc
     d_bool dppWarnDeprecatedNoGC;   // -Wdeprecated-nogc
+    d_bool dppManifestPresent;      // dpp.toml manifest was validated
+    d_bool dppPackageNoGC;          // manifest declares no-gc
+    d_bool dppPackageNeedsUseGC;    // manifest declares needs-usegc
 
 #if IN_LLVM
     // stuff which was extracted upstream into `driverParams` global:

@@ -316,6 +316,9 @@ extern (C++) struct Param
     bool dppTransition;           /// `-transition`: warn instead of rejecting implicit GC usage
     bool dppWarnRedundantUseGC;   /// `-warn-redundant-usegc`
     bool dppWarnDeprecatedNoGC;   /// `-Wdeprecated-nogc`
+    bool dppManifestPresent;      /// a D++ `dpp.toml` manifest was validated
+    bool dppPackageNoGC;          /// current manifest declares `no-gc`
+    bool dppPackageNeedsUseGC;    /// current manifest declares `needs-usegc`
 
 version (IN_LLVM)
 {
