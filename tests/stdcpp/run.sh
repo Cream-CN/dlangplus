@@ -34,5 +34,11 @@ run_case() {
 run_case BIGINT4DPP "$ROOT/tests/stdcpp/bigint4dpp.d" \
     "$ROOT/runtime/phobos/std/bigint4dpp.d"
 
+run_case REALINF "$ROOT/tests/stdcpp/realinf.d" \
+    "$ROOT/runtime/phobos/std/bigint4dpp.d" \
+    "$ROOT/runtime/phobos/std/realinf.d"
+run_case BLAS4DPP "$ROOT/tests/stdcpp/blas4dpp.d" \
+    "$ROOT/runtime/phobos/std/blas4dpp.d"
+
 echo "$count test suites"
 exit "$fail"
