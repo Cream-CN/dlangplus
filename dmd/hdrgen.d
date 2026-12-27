@@ -1487,6 +1487,7 @@ void toCBuffer(Dsymbol s, ref OutBuffer buf, ref HdrGenState hgs)
                 buf.put(' ');
             functionToBufferFull(cast(TypeFunction)fd.type, buf, d.ident, hgs, d);
             visitTemplateConstraint(d.constraint);
+            dppTemplateAnnotationsToBuffer(d, buf, hgs);
             hgs.tpltMember++;
             bodyToBuffer(fd);
             hgs.tpltMember--;
@@ -1501,6 +1502,7 @@ void toCBuffer(Dsymbol s, ref OutBuffer buf, ref HdrGenState hgs)
             visitTemplateParameters(hgs.ddoc ? d.origParameters : d.parameters, buf, hgs);
             buf.put(')');
             visitTemplateConstraint(d.constraint);
+            dppTemplateAnnotationsToBuffer(d, buf, hgs);
             visitBaseClasses(ad.isClassDeclaration());
             hgs.tpltMember++;
             if (ad.members)
@@ -1569,6 +1571,7 @@ void toCBuffer(Dsymbol s, ref OutBuffer buf, ref HdrGenState hgs)
         visitTemplateParameters(hgs.ddoc ? d.origParameters : d.parameters, buf, hgs);
         buf.put(')');
         visitTemplateConstraint(d.constraint);
+        dppTemplateAnnotationsToBuffer(d, buf, hgs);
         if (hgs.hdrgen || hgs.fullDump)
         {
             hgs.tpltMember++;
@@ -2098,6 +2101,38 @@ void toCharsMaybeConstraints(const TemplateDeclaration td, ref OutBuffer buf, re
     {
         buf.put(" if (");
         toCBuffer(td.constraint, buf, hgs);
+        buf.put(')');
+    }
+    dppTemplateAnnotationsToBuffer(td, buf, hgs);
+}
+
+private void dppTemplateAnnotationsToBuffer(const TemplateDeclaration td, ref OutBuffer buf, ref HdrGenState hgs)
+{
+    if (hgs.skipConstraints || hgs.ddoc)
+        return;
+
+    void putQuoted(const(char)* text)
+    {
+        buf.put('"');
+        for (const(char)* p = text; *p; ++p)
+        {
+            if (*p == '\\' || *p == '"')
+                buf.put('\\');
+            buf.put(*p);
+        }
+        buf.put('"');
+    }
+
+    if (td.dppReason)
+    {
+        buf.put(" @reason(");
+        putQuoted(td.dppReason);
+        buf.put(')');
+    }
+    if (td.dppDoc)
+    {
+        buf.put(" @doc(");
+        putQuoted(td.dppDoc);
         buf.put(')');
     }
 }

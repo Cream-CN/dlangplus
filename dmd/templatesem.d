@@ -3663,6 +3663,18 @@ const(char)* getConstraintEvalError(TemplateDeclaration td, ref const(char)* tip
         buf.writestring(sep);
         tip = "not satisfied constraints are marked with `>`";
     }
+    if (td.dppReason)
+    {
+        buf.writenl();
+        buf.writestring("  reason: ");
+        buf.writestring(td.dppReason);
+    }
+    if (td.dppDoc)
+    {
+        buf.writenl();
+        buf.writestring("  doc: ");
+        buf.writestring(td.dppDoc);
+    }
     return buf.extractChars();
 }
 
