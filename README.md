@@ -71,9 +71,20 @@ implements the following subset:
 - `gcNew!T(args)` (explicit GC allocation, itself `@usegc`) and
   `allocNew!T(alloc, args)` (explicit allocator entry point).
 - `@pure-safe` (implies `pure` and `@safe`) and `@trusted("reason")` (the
-  reason must be a non-empty string literal; it is validated but not yet
-  stored in AST metadata).
+  reason must be a non-empty string literal). `-check-trusted` audits
+  `@trusted` declarations in user modules and rejects those without a
+  non-empty reason; runtime modules (`object`, `core.*`, `std.*`, `rt.*`,
+  `ldc.*`, `etc.*`) are exempt so druntime/Phobos keep building. Reasons are
+  currently validated/audited at parse time and not yet emitted as structured
+  metadata.
+- Numeric narrowing conversions that lose range or precision (for example
+  `double` to `float`, `long` to `double`, and signed/unsigned changes that
+  cannot represent the source range) are rejected by default; use an explicit
+  `cast` or `to!`. `-Wnarrowing` downgrades the diagnostic to a warning,
+  `-legacy-d` disables the check, and `@unsafe` regions opt out.
 - `-exceptions=off` rejects `throw` and `try`/`catch` at compile time.
+- `-contracts=release` keeps function pre- and post-conditions enabled when
+  compiling with `-release` (equivalent to `--enable-contracts=true`).
 - Basic `own` / `borrow` ownership checking: contextual `own T` / `borrow T`
   modifiers are accepted on variables, parameters and function return types
   (without reserving `own` or `borrow` as identifiers elsewhere). Moving an
