@@ -119,6 +119,45 @@ private extern (C++) class NarrowingChecker : SemanticTimeTransitiveVisitor
         if (isNarrowing(e.e1.type, e.to))
             reportNarrowing(e.loc, e.e1.type, e.to);
     }
+
+    // The frontend lowers array subscripts and slice bounds to an implicit
+    // integral -> size_t cast. That is required by the language, not a
+    // lossy numeric conversion written by the user, so do not diagnose the
+    // synthesized outer cast (nested user casts are still checked).
+    private void visitIndexOperand(Expression e)
+    {
+        if (!e)
+            return;
+        if (auto ce = e.isCastExp())
+        {
+            if (ce.implicit && ce.to && ce.e1 && ce.e1.type)
+            {
+                auto from = ce.e1.type.toBasetype();
+                auto to = ce.to.toBasetype();
+                if (from.isIntegral() && to.isIntegral())
+                {
+                    ce.e1.accept(this);
+                    return;
+                }
+            }
+        }
+        e.accept(this);
+    }
+
+    override void visit(IndexExp e)
+    {
+        if (e.e1)
+            e.e1.accept(this);
+        visitIndexOperand(e.e2);
+    }
+
+    override void visit(SliceExp e)
+    {
+        if (e.e1)
+            e.e1.accept(this);
+        visitIndexOperand(e.lwr);
+        visitIndexOperand(e.upr);
+    }
 }
 
 extern (D) void dppCheckNarrowing(FuncDeclaration f)
