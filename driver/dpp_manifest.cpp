@@ -959,6 +959,39 @@ struct GraphValidator
         stack.pop_back();
     }
 
+    bool collectVendoredLockEntries(std::map<std::string, std::string> &resolved)
+    {
+        for (const auto &req : requirements)
+        {
+            bool found = false;
+            std::string foundVersion;
+            for (const auto &loadedPkg : loaded)
+            {
+                const auto &m = loadedPkg.second;
+                if (m.name != req.first)
+                    continue;
+                if (found && foundVersion != m.version)
+                {
+                    errors.push_back("cannot write lockfile: dependency `" +
+                                     req.first + "` resolves to multiple vendored versions (`" +
+                                     foundVersion + "` and `" + m.version + "`)");
+                    break;
+                }
+                found = true;
+                foundVersion = m.version;
+            }
+            if (!found)
+            {
+                errors.push_back("cannot write lockfile: dependency `" + req.first +
+                                 "` is not vendored under vendor/<name>/dpp.toml or "
+                                 "deps/<name>/dpp.toml");
+                continue;
+            }
+            resolved[req.first] = foundVersion;
+        }
+        return errors.empty();
+    }
+
     bool validateLockfile(const std::string &explicitLock)
     {
         std::string lockPath = explicitLock;
