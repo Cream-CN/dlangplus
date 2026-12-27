@@ -49,3 +49,48 @@ int main(void) {
     expect_str(roots.items[0], "-sqrt(2)", "solve root 0");
     expect_str(roots.items[1], "sqrt(2)", "solve root 1");
     sp4d_expr_list_free(&roots);
+
+    sp4d_expr *big = sp4d_integer_str("123456789012345678901234567890");
+    sp4d_expr *big_sq = sp4d_mul(big, big);
+    expect_str(big_sq,
+               "15241578753238836750495351562536198787501905199875019052100",
+               "big int multiply");
+
+    char *pi_digits = sp4d_evalf(sp4d_parse("pi"), 15);
+    assert(pi_digits != NULL);
+    assert(strcmp(pi_digits, "3.14159265358979") == 0);
+    sp4d_free_string(pi_digits);
+
+    /* Errors: division by zero yields NULL and a thread-local message. */
+    sp4d_expr *bad = sp4d_div(one, sp4d_integer(0));
+    assert(bad == NULL);
+    assert(sp4d_last_error() != NULL && sp4d_last_error()[0] != '\0');
+
+    /* Substitution and equality. */
+    sp4d_expr *substituted = sp4d_subs(square, x, sp4d_integer(3));
+    expect_str(substituted, "16", "subs");
+    assert(sp4d_equals(sp4d_add(x, y), sp4d_parse("x + y")) != 0);
+    assert(sp4d_has_symbol(square, "x") != 0);
+    assert(sp4d_has_symbol(square, "y") == 0);
+
+    sp4d_free(substituted);
+    sp4d_free(big_sq);
+    sp4d_free(big);
+    sp4d_free(integral);
+    sp4d_free(simplified);
+    sp4d_free(rational);
+    sp4d_free(factored);
+    sp4d_free(poly);
+    sp4d_free(second);
+    sp4d_free(diff);
+    sp4d_free(expanded);
+    sp4d_free(square);
+    sp4d_free(x_plus_1);
+    sp4d_free(two);
+    sp4d_free(one);
+    sp4d_free(y);
+    sp4d_free(x);
+
+    printf("SYMPY4DPP_C_ALL_OK\n");
+    return 0;
+}
