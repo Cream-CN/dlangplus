@@ -39,6 +39,7 @@
 #include "driver/linker.h"
 #include "driver/plugins.h"
 #include "driver/targetmachine.h"
+#include "driver/tool.h"
 #include "gen/abi/abi.h"
 #include "ir/irtypestruct.h"
 #include "gen/irstate.h"
@@ -64,6 +65,7 @@
 #include "llvm/TargetParser/Host.h"
 #include "llvm/Support/ManagedStatic.h"
 #include "llvm/Support/Path.h"
+#include "llvm/Support/Program.h"
 #include "llvm/Support/StringSaver.h"
 #include "llvm/MC/TargetRegistry.h"
 #include "llvm/Support/TargetSelect.h"
@@ -105,6 +107,30 @@ static cl::list<std::string, ImportPathsAdapter> extImportPaths(
              "currently compiling binary. This affects the -dllimport behavior "
              "for data symbols from these binary-external modules."),
     cl::value_desc("directory"), cl::location(extImpPathsStore));
+
+// Mixed C/C++ sources collected for --dpp-mixed. They are removed from the D
+// source list during command-line parsing and compiled by Clang/GCC before
+// the D frontend starts, then appended as ordinary object files.
+struct DppMixedSource {
+  std::string path;
+  bool isCpp = false;
+};
+static llvm::SmallVector<DppMixedSource, 8> dppMixedSources;
+static llvm::SmallString<32> dppMixedObjectsDir;
+
+static bool classifyDppMixedSource(llvm::StringRef path, bool &isCpp) {
+  llvm::StringRef ext = llvm::sys::path::extension(path);
+  if (ext == ".c") {
+    isCpp = false;
+    return true;
+  }
+  if (ext == ".cc" || ext == ".cpp" || ext == ".cxx" || ext == ".c++" ||
+      ext == ".C") {
+    isCpp = true;
+    return true;
+  }
+  return false;
+}
 
 static EditionsAdapter editionsAdapter;
 static cl::list<std::string, EditionsAdapter>
