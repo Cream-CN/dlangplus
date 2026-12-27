@@ -1,11 +1,6 @@
 cmake_minimum_required(VERSION 3.16.0)
 project(runtime C ASM)
 
-# Sympy4dpp's native C++ engine needs a C++17 compiler. Keep it optional so
-# druntime/Phobos can still be configured on C-only toolchains.
-enable_language(CXX OPTIONAL)
-set(SYMPY4DPP_ENABLED OFF)
-
 cmake_path(GET CMAKE_CURRENT_SOURCE_DIR PARENT_PATH PROJECT_PARENT_DIR)
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR} "${PROJECT_PARENT_DIR}/cmake/Modules")
