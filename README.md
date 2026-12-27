@@ -204,38 +204,54 @@ LDC=/path/to/host/ldc2 tests/stdcpp/run.sh
 Sympy4dpp symbolic algebra
 --------------------------
 
-`std.sympy4dpp` adds a SymPy-style symbolic algebra library to the extra
-standard libraries. Unlike the D-only libraries above, its engine is written
-in C++17 under `runtime/phobos/etc/sympy4dpp` (using Boost.Multiprecision for
-arbitrary-precision integers, rationals and 100-digit floating point), exposes
-a C ABI in `sympy4dpp_c.h`, and is bound to D++ by `std.sympy4dpp`. The
-runtime CMake build creates and installs a `libsympy4dpp` static library
-(`sympy4dpp` target) when a C++17 compiler and Boost.Multiprecision headers
-are available; the D module links it automatically with
-`pragma(lib, "sympy4dpp")`.
+`std.sympy4dpp` is a pure D++ SymPy-style symbolic algebra library.  The
+entire engine lives in `runtime/phobos/std/sympy4dpp.d` and reuses the
+extra standard libraries `std.bigint4dpp` (arbitrary-precision integers) and
+`std.realinf` (arbitrary-precision floating point) for exact and numeric
+work; it has no C/C++ or Boost dependency and is built automatically as
+part of Phobos.
 
-Implemented subset:
+Common interfaces:
 
-- Exact canonical expressions for integers, rationals, symbols, `pi`, `E`,
-  `I`, powers, products, sums and `sin`/`cos`/`tan`/`exp`/`log`/`sqrt` (plus
-  unknown function calls); parsing supports implicit multiplication, `^`/`**`
-  and exact decimal-to-rational conversion.
-- `expand`, `factor` (common factors, difference of squares, univariate
-  rational-root factorization and quadratic factors), `simplify`, `cancel`,
-  `subs`, `diff` (higher orders), `integrate` (indefinite subset: polynomials,
-  linear powers, elementary functions, `1/(1+x^2)`, half-angle sine/cosine
-  squares; unsupported forms remain `Integral(...)`), `solve` (linear,
-  quadratic and factorable higher-degree polynomials), and `evalf` with 100
-  decimal digits of working precision.
-- Automatic simplification of powers and roots (`sqrt(8) = 2*sqrt(2)`,
-  `sqrt(-4) = 2*I`), rational-function cancellation and simple trigonometric
-  identities (`sin(x)**2 + cos(x)**2 = 1`, special values of `sin`/`cos`/`tan`
-  at rational multiples of `pi`).
+- Construction and parsing: `symbol`, `sym`, `symbols("x y")`, `integer`
+  (`Integer`), `rational` (`Rational`), `parse` (`S`, `sympify`, `parse_expr`),
+  constants `pi`, `E`, `I`, `func` and the operators `+ - * / ^^`.
+- Elementary functions: `sin`, `cos`, `tan`, `cot`, `sec`, `csc`, `asin`,
+  `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp`,
+  `log`/`ln`, `sqrt`, `cbrt`, `root`, `Abs`/`abs`, `factorial`, `binomial`.
+- Algebra: `expand`, `factor`, `simplify`, `cancel`, `together`, `apart`
+  (partial fractions with distinct linear factors), `collect`, `coeff`,
+  `degree`, `trigsimp`, `powsimp`, `ratsimp`, `radsimp`, and the `Poly` /
+  `as_poly` wrapper (`degree`, `LC`, `coeff`, `coeffs`, `allCoeffs`,
+  `asExpr`, `factor`, `eval`).
+- Calculus and equations: `diff` (higher orders), `integrate` (indefinite
+  subset: polynomials, linear powers, elementary functions, `1/(1+x^2)`,
+  half-angle sine/cosine squares; unsupported forms remain `Integral(...)`),
+  `limit` (direct substitution, removable rational singularities and basic
+  trigonometric limits; unsupported forms remain `Limit(...)`), `series`
+  (truncated Taylor polynomial without the big-O term), `solve` (linear,
+  quadratic and factorable higher-degree polynomials, including `Eq(lhs,
+  rhs)`), `subs` (expression, symbol and associative-array forms).
+- Inspection and printing: `equals`, `has`, `hasSymbol`, `freeSymbols`,
+  `isConstant`, `Expr.toString`, `Expr.latex`, `Expr.srepr`, `Expr.atoms`,
+  `Expr.countOps`, and method forms such as `expr.expand()`, `expr.factor()`,
+  `expr.simplify()`, `expr.diff(x)`, `expr.integrate(x)`, `expr.subs(x, 1)`,
+  `expr.evalf(30)`.
+- Numeric evaluation: `evalf`/`N` with arbitrary precision backed by
+  `std.realinf`; exact rational special values of trigonometric functions at
+  rational multiples of `pi`, square-root extraction (`sqrt(8) = 2*sqrt(2)`,
+  `sqrt(-4) = 2*I`), rational-function cancellation and
+  `sin(x)**2 + cos(x)**2 = 1` simplification.
 
-Current limitations: no assumptions system, `limit`, `series`, definite
-integrals, general multivariate factorization or the complete SymPy API.
-Unsupported operations either remain unevaluated (integrals) or raise a
-`SympyException` (for example non-polynomial `solve`).
+Current limitations: no assumptions system, definite integrals, irreducible
+higher-degree closed forms, general multivariate factorization, or full SymPy
+API coverage.  `limit`/`series`/`apart` cover common cases and return
+unevaluated or partly evaluated results otherwise; `tan` at a pole stays
+unevaluated instead of producing `zoo`.  Unsupported operations raise a
+`SympyException` where no safe symbolic representation exists.
+
+Regression tests are part of `tests/stdcpp/run.sh` (`SYMPY4DPP` suite); the
+Sympy4dpp suite is also verified with the D++ compiler in default no-GC mode.
 
 Mixed C/C++ and D++ compilation
 -------------------------------
