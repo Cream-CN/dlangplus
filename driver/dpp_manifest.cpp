@@ -1014,6 +1014,31 @@ struct GraphValidator
         return out.str();
     }
 
+    bool writeGeneratedLockfile(const std::string &explicitLock)
+    {
+        std::map<std::string, std::string> resolved;
+        if (!collectVendoredLockEntries(resolved))
+            return false;
+
+        const std::string lockPath = lockfileWritePath(explicitLock);
+        const std::string contents = formatLockfile(resolved);
+
+        std::ofstream out(lockPath, std::ios::binary | std::ios::trunc);
+        if (!out)
+        {
+            errors.push_back("cannot write lockfile `" + lockPath + "`");
+            return false;
+        }
+        out << contents;
+        out.flush();
+        if (!out)
+        {
+            errors.push_back("cannot write lockfile `" + lockPath + "`");
+            return false;
+        }
+        return true;
+    }
+
     bool validateLockfile(const std::string &explicitLock)
     {
         std::string lockPath = explicitLock;
