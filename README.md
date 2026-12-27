@@ -171,6 +171,11 @@ The following header-only libraries are part of the Phobos sources under
 `runtime/phobos/std` (Boost Software License 1.0) and are picked up by the
 regular `std/*.d` Phobos build glob:
 
+- `std.dpp.result`: `Result!(T, E)` value-or-error type for exception-free
+  error handling, including `ok`/`err` factories, `isOk`/`isErr`,
+  `unwrap`/`unwrapOr`/`unwrapOrElse`/`expect`, `map`/`mapErr`,
+  `andThen`/`orElse`, `match`/`matchVoid`, and the `isResult` trait. It is a
+  plain value type usable from no-GC code and with `-exceptions=off`.
 - `std.bigint4dpp`: arbitrary precision signed integers with a GMP-style API
   (`mpz_init`, `mpz_add`, `mpz_tdiv_qr`, `mpz_powm`, `mpz_gcd`, bit operations,
   string conversion in bases 2..62) plus D operator overloads. Large products
