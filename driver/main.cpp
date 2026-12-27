@@ -1188,6 +1188,30 @@ int main(int argc, const char **originalArgv)
   return args::forwardToDruntime(drunmainArgs.size(), drunmainArgs.data());
 }
 
+static std::string findDppManifest(const Strings &files) {
+  if (!dppManifest.empty())
+    return dppManifest;
+
+  // Prefer the manifest next to the single source file, then the current
+  // working directory.
+  if (files.size() == 1) {
+    const llvm::StringRef parent =
+        llvm::sys::path::parent_path(files.front());
+    llvm::SmallString<256> candidate;
+    if (!parent.empty()) {
+      candidate.append(parent.begin(), parent.end());
+      llvm::sys::path::append(candidate, "dpp.toml");
+      if (llvm::sys::fs::exists(candidate))
+        return candidate.str().str();
+    }
+  }
+
+  if (llvm::sys::fs::exists("dpp.toml"))
+    return "dpp.toml";
+
+  return {};
+}
+
 int cppmain() {
   exe_path::initialize(allArguments[0]);
 
