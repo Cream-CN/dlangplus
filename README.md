@@ -157,7 +157,7 @@ Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
 lifetime and escape analysis (path-insensitive move state only, no automatic
 scope-exit destruction, no `clone()`), class allocation policies, `@reason`,
-`@runtimeReflect`, `Result`, module partitions, `.dppi` interface files,
+`@runtimeReflect`, `Result`, module partitions,
 registry-based dependency downloading, lockfile generation, incremental
 compilation/caching, and ABI work.
 
