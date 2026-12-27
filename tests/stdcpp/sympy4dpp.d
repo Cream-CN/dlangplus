@@ -190,6 +190,32 @@ void testBigIntegersAndErrors() {
     expect(threw, "non-polynomial solve throws");
 }
 
+
+void testCommonInterfaces() {
+    auto x = symbol("x");
+    auto y = symbol("y");
+
+    auto syms = symbols("x, y");
+    expect(syms.length == 2, "symbols count");
+    expect(syms[0] == x && syms[1] == y, "symbols values");
+    expect(pi.toString(), "pi", "pi property");
+    expect(E.toString(), "E", "E property");
+    expect(I.toString(), "I", "I property");
+
+    expect(sin(pi / 6).toString(), "1/2", "sin pi/6");
+    expect(cos(pi / 3).toString(), "1/2", "cos pi/3");
+    expect(tan(pi / 4).toString(), "1", "tan pi/4");
+    expect(sin(pi / 2).toString(), "1", "sin pi/2");
+    expect(cos(pi).toString(), "-1", "cos pi");
+    expect(sin(2 * pi).toString(), "0", "sin 2pi");
+    expect(tan(pi / 2).toString(), "tan(pi/2)", "tan pole stays unevaluated");
+    expect(sqrt(8).toString(), "2*sqrt(2)", "sqrt function");
+    expect(cbrt(8).toString(), "2", "cbrt function");
+    expect(root(16, 4).toString(), "2", "root function");
+    expect(factorial(10).toString(), "3628800", "factorial");
+    expect(binomial(10, 3).toString(), "120", "binomial");
+    expect(Abs(rational(-3, 4)).toString(), "3/4", "Abs");
+
 void main() {
     testConstructorsAndPrinting();
     testExpandFactorSimplify();
