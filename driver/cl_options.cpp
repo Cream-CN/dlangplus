@@ -656,6 +656,10 @@ cl::opt<bool> dppManifestOnly(
 cl::opt<std::string> dppLockfile(
     "dpp-lock", cl::ZeroOrMore, cl::value_desc("path"),
     cl::desc("D++: use <path> as the package lockfile"));
+cl::opt<bool> dppLockWrite(
+    "dpp-lock-write", cl::ZeroOrMore,
+    cl::desc("D++: generate/update the package lockfile from vendored "
+             "dependency manifests"));
 cl::opt<bool, true> dppDppi(
     "dppi", cl::ZeroOrMore,
     cl::desc("D++: generate declaration-only .dppi interface files"),
