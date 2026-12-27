@@ -1256,6 +1256,10 @@ static bool loadDppManifest(const Strings &files) {
       error(Loc(), "--dpp-manifest-only: no `dpp.toml` manifest found");
       return false;
     }
+    if (dppLockWrite) {
+      error(Loc(), "--dpp-lock-write: no `dpp.toml` manifest found");
+      return false;
+    }
     return true;
   }
 
