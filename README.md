@@ -308,7 +308,7 @@ Not implemented yet: interprocedural detection of GC inside library functions
 lifetime and escape analysis (path-insensitive move state only, no automatic
 scope-exit destruction, no `clone()`), class allocation policies, `@reason`,
 `@runtimeReflect`, module partitions, registry-based dependency downloading,
-lockfile generation, incremental compilation/caching, and ABI work.
+incremental compilation/caching, and ABI work.
 
 Run the D++ acceptance tests:
 
