@@ -1630,7 +1630,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
     /***********************************************
      * Parse const/immutable/shared/inout/nothrow/pure postfix
      */
-    private STC parsePostfix(STC storageClass, AST.Expressions** pudas)
+    private STC parsePostfix(STC storageClass, AST.Expressions** pudas,
+        bool allowTemplateAnnotations = false)
     {
         const STC prefix = storageClass;
         while (1)
@@ -1693,14 +1694,18 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 {
                     // D++ template annotations without a preceding constraint:
                     // leave `@reason`/`@doc` for parseDppTemplateAnnotations()
-                    // instead of swallowing them as postfix UDAs.
-                    Token* annotation = peek(&token);
-                    if (annotation.value == TOK.identifier)
+                    // only on template declarations; elsewhere they remain
+                    // ordinary postfix user-defined attributes.
+                    if (allowTemplateAnnotations)
                     {
-                        const(char)* annotationName = annotation.ident.toChars();
-                        if (strcmp(annotationName, "reason") == 0 ||
-                            strcmp(annotationName, "doc") == 0)
-                            return storageClass;
+                        Token* annotation = peek(&token);
+                        if (annotation.value == TOK.identifier)
+                        {
+                            const(char)* annotationName = annotation.ident.toChars();
+                            if (strcmp(annotationName, "reason") == 0 ||
+                                strcmp(annotationName, "doc") == 0)
+                                return storageClass;
+                        }
                     }
                     AST.Expressions* udas = null;
                     stc = parseAttribute(udas);
@@ -2822,7 +2827,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         /* Just a regular constructor
          */
         auto parameterList = parseParameterList(null);
-        stc = parsePostfix(stc, &udas);
+        stc = parsePostfix(stc, &udas, tpl !is null);
 
         if (parameterList.varargs != VarArg.none || AST.Parameter.dim(parameterList.parameters) != 0)
         {
@@ -4575,7 +4580,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                     /* Parse const/immutable/shared/inout/nothrow/pure/return postfix
                      */
                     // merge prefix storage classes
-                    STC stc = parsePostfix(storageClass, pudas);
+                    STC stc = parsePostfix(storageClass, pudas, tpl !is null && *tpl !is null);
 
                     AST.Type tf = new AST.TypeFunction(parameterList, t, linkage, stc);
                     tf = AST.addSTC(tf, stc);
