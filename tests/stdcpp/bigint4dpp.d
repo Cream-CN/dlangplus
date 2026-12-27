@@ -216,3 +216,10 @@ void testDivisionFuzz()
     }
 }
 
+void main()
+{
+    testBigint4dpp();
+    testDivisionFuzz();
+    testBigintX();
+    writeln("BIGINT4DPP_ALL_OK");
+}
