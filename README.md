@@ -263,8 +263,7 @@ with Clang (`clang`/`clang++`) when available, falling back to GCC
 (`gcc`/`g++`), then passes the resulting objects to the normal D++ linker:
 
 ```sh
-ldc2 --dpp-mixed app.d helper.c wrapper.cpp -Iinclude -L=-Lbuild/lib \
-    -L=-lsympy4dpp -of=app
+ldc2 --dpp-mixed app.d helper.c helper.cpp -Iinclude -of=app
 ```
 
 - `--dpp-mixed-cc=<path>` / `--dpp-mixed-cxx=<path>`, or `$DPP_CC` /
