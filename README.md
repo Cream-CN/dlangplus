@@ -71,7 +71,14 @@ implements the following subset:
 - `gcNew!T(args)` (explicit GC allocation, itself `@usegc`) and
   `allocNew!T(alloc, args)` (explicit allocator entry point).
 - `@pure-safe` (implies `pure` and `@safe`) and `@trusted("reason")` (the
-  reason must be a non-empty string literal). `-check-trusted` audits
+  reason must be a non-empty string literal). `@pure-safe` functions are
+  checked for the full no-allocation contract: GC allocations (`new`, GC
+  array/closure allocations, `gcNew`) and calls to `@usegc` functions are
+  rejected even inside `@unsafe` or `@usegc` blocks, and combining
+  `@pure-safe` with `@usegc` on the same function is an error. Explicit
+  allocator entry points such as `allocNew` remain available to
+  `@pure-safe` code. `-legacy-d` disables these checks and `-transition`
+  downgrades them to warnings. `-check-trusted` audits
   `@trusted` declarations in user modules and rejects those without a
   non-empty reason; runtime modules (`object`, `core.*`, `std.*`, `rt.*`,
   `ldc.*`, `etc.*`) are exempt so druntime/Phobos keep building. Reasons are
