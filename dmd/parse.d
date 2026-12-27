@@ -1206,9 +1206,11 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         switch (token.value)
         {
         case TOK.semicolon:
-            if (dppDeclDepth == 1 && pAttrs && (getStorageClass!AST(pAttrs) & STC.unsafe))
+            if (dppDeclDepth == 1 && pAttrs && (pAttrs.storageClass & STC.unsafe))
             {
                 // D++: standalone `@unsafe;` at module scope marks the whole compilation unit unsafe.
+                // Note: inspect storageClass directly; getStorageClass() destructively clears it
+                // and would drop sibling attributes (e.g. @safe) from the enclosing declaration.
                 mod.dppUnsafe = true;
                 nextToken();
                 break;
@@ -1223,7 +1225,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
         case TOK.leftCurly:
             {
-                if (dppDeclDepth == 1 && pAttrs && (getStorageClass!AST(pAttrs) & STC.unsafe))
+                if (dppDeclDepth == 1 && pAttrs && (pAttrs.storageClass & STC.unsafe))
                     mod.dppUnsafe = true;
                 const lcLoc = token.loc;
                 const lookingForElseSave = lookingForElse;
@@ -1243,7 +1245,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 break;
             }
         case TOK.colon:
-            if (dppDeclDepth == 1 && pAttrs && (getStorageClass!AST(pAttrs) & STC.unsafe))
+            if (dppDeclDepth == 1 && pAttrs && (pAttrs.storageClass & STC.unsafe))
                 mod.dppUnsafe = true;
             nextToken();
             a = parseDeclDefs(0, pLastDecl); // grab declarations up to closing curly bracket
