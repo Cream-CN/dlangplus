@@ -222,5 +222,21 @@ fi
 
 check_ok lockfile_written_validates "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only
 
+# 22. --dpp-lock-write with an explicit destination and a stale existing lock.
+write_manifest vendor_pkg/dpp.toml root 1.0.0 '["no-gc", "needs-io"]'
+printf '\n[dependencies]\nfoo = "^1.2.0"\n' >> vendor_pkg/dpp.toml
+cat > vendor_pkg/dpp.lock <<'L'
+[resolved]
+foo = "1.0.0"
+L
+check_ok lockfile_write_overwrites_stale "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only --dpp-lock-write
+if grep -F 'foo = "1.3.0"' vendor_pkg/dpp.lock >/dev/null; then
+    echo "PASS lockfile_refreshed"
+else
+    echo "FAIL lockfile_refreshed"
+    cat vendor_pkg/dpp.lock
+    fail=1
+fi
+
 echo "D++ library management tests: $count passed"
 exit "$fail"
