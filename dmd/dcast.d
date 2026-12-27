@@ -109,7 +109,7 @@ IntRange intRangeFromType(Type type, bool isUnsigned)
  *   The resulting casted expression (mutating `e`), or `ErrorExp`
  *    if such an implicit conversion is not possible.
  */
-Expression implicitCastTo(Expression e, Scope* sc, Type t)
+private Expression implicitCastToImpl(Expression e, Scope* sc, Type t)
 {
     Expression visit(Expression e)
     {
@@ -293,6 +293,22 @@ Expression implicitCastTo(Expression e, Scope* sc, Type t)
         case EXP.arrayLiteral: return visitArrayLiteral(e.isArrayLiteralExp());
         case EXP.slice       : return visitSlice       (e.isSliceExp());
     }
+}
+
+/**
+ * D++ entry point: same as `implicitCastToImpl`, additionally marking a newly
+ * inserted cast as implicit. The marker lets later passes distinguish implicit
+ * narrowing conversions from explicit `cast(...)` expressions.
+ */
+Expression implicitCastTo(Expression e, Scope* sc, Type t)
+{
+    auto result = implicitCastToImpl(e, sc, t);
+    if (auto ce = result.isCastExp())
+    {
+        if (ce.e1 is e)
+            ce.implicit = true;
+    }
+    return result;
 }
 
 /**
