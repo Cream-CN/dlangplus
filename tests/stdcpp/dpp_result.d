@@ -26,4 +26,14 @@ void main()
 
     require(good.isOk && !good.isErr && good.hasValue, "good predicates");
     require(bad.isErr && !bad.isOk && !bad.hasValue, "bad predicates");
+
+    auto successValue = IntResult.success(7);
+    require(successValue.expect("must hold a value") == 7, "expect");
+    auto failureValue = IntResult.failure("failed");
+    require(failureValue.unwrapErr() == "failed", "unwrapErr");
+
+    require(bad.unwrapOr(7) == 7, "unwrapOr err");
+    require(good.unwrapOr(7) == 20, "unwrapOr ok");
+    require(bad.unwrapOrElse((string e) => cast(int) e.length) == 4, "unwrapOrElse");
+    require(good.unwrapOrElse((string e) => -1) == 20, "unwrapOrElse ok");
 }
