@@ -142,12 +142,15 @@ Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
 lifetime and escape analysis (path-insensitive move state only, no automatic
 scope-exit destruction, no `clone()`), class allocation policies, `@reason`,
-`@runtimeReflect`, `Result`, module partitions and ABI work.
+`@runtimeReflect`, `Result`, module partitions, `.dppi` interface files,
+registry-based dependency downloading, lockfile generation, incremental
+compilation/caching, and ABI work.
 
 Run the D++ acceptance tests:
 
 ```sh
 LDC="$PWD/build/bin/ldc2" tests/dpp/run.sh
+LDC="$PWD/build/bin/ldc2" tests/dpp_lib/run.sh
 ```
 
 Upstream
