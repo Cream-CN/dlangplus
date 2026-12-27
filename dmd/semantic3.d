@@ -34,6 +34,7 @@ import dmd.dinterpret;
 import dmd.dmodule;
 import dmd.dscope;
 import dmd.dppownership : dppCheckOwnership;
+import dmd.dppnarrowing : dppCheckNarrowing;
 import dmd.dstruct;
 import dmd.dsymbol;
 import dmd.dsymbolsem;
@@ -1494,7 +1495,10 @@ else
          */
         dppCheckRedundantUseGC(funcdecl);
         if (global.errors == oldErrors && funcdecl.fbody && funcdecl.type.ty != Terror)
+        {
             dppCheckOwnership(funcdecl);
+            dppCheckNarrowing(funcdecl);
+        }
         funcdecl.semanticRun = PASS.semantic3done;
         if ((global.errors != oldErrors) || (funcdecl.fbody && funcdecl.fbody.isErrorStatement()))
             funcdecl.hasSemantic3Errors = true;
