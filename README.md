@@ -153,6 +153,39 @@ and `.d` (and `package.dppi` before `package.di`/`package.d`).
   source is unavailable, by placing the interface on the import path.
 - Plain `-H` continues to emit legacy `.di` files.
 
+Standard library additions
+---------------------------
+
+The following header-only libraries are part of the Phobos sources under
+`runtime/phobos/std` (Boost Software License 1.0) and are picked up by the
+regular `std/*.d` Phobos build glob:
+
+- `std.bigint4dpp`: arbitrary precision signed integers with a GMP-style API
+  (`mpz_init`, `mpz_add`, `mpz_tdiv_qr`, `mpz_powm`, `mpz_gcd`, bit operations,
+  string conversion in bases 2..62) plus D operator overloads.
+- `std.bigintx` (and `BigintX!Bits` in `std.bigint4dpp`): fixed-width integer
+  types from 1 to 65536 bits (`UintX!Bits` / `IntX!Bits`), with Zig-like
+  wrapping arithmetic and explicit-width parsing, conversion, bit operations
+  and shifts.
+- `std.realinf`: arbitrary precision binary floating point (`RealInf`) with
+  per-value precision (default 256 bits), nearest-even rounding, exact decimal
+  parsing/formatting, the four basic operations, `sqrt`, integer powers,
+  comparisons, and IEEE-style zero/infinity/NaN values.
+- `std.blas4dpp`: a compact quasi-Level-3 BLAS covering real and complex
+  `gemm`, `symm`, `hemm`, `syrk`, `herk`, `syr2k`, `her2k`, `trmm` and `trsm`
+  for single/double precision. It exports OpenBLAS-compatible Fortran symbols
+  (`sgemm_` ... `ztrsm_`) and CBLAS symbols (`cblas_sgemm` ... `cblas_ztrsm`),
+  supports row-major and column-major layouts, and also provides D-friendly
+  typed wrappers. Deliberately omitted as too niche: `gemm3m`, `gemmt`, packed
+  storage variants and kernel entry points.
+
+Run the new standard library regression tests with a host LDC compiler while
+the local Phobos runtime has not been rebuilt:
+
+```sh
+LDC=/path/to/host/ldc2 tests/stdcpp/run.sh
+```
+
 Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
 lifetime and escape analysis (path-insensitive move state only, no automatic
