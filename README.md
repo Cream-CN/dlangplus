@@ -138,6 +138,21 @@ Supported manifest rules:
   standard library modules are temporarily exempt so druntime/Phobos can be
   bootstrapped; `-legacy-d` restores legacy D behavior.
 
+D++ interface files (`.dppi`)
+-----------------------------
+
+`.dppi` files are declaration-only module interfaces, searched before `.di`
+and `.d` (and `package.dppi` before `package.di`/`package.d`).
+
+- `ldc2 --dppi ...` generates a `.dppi` alongside each compiled module
+  (use `-H<dir>`/`-H<file>` to choose the output location, as with `.di`).
+- Interface files may contain declarations, imports, aliases, templates and
+  aggregate definitions. Function bodies, `unittest` blocks, and static
+  constructors/destructors are rejected with a compile-time error.
+- Clients can import a module from its `.dppi` alone when the implementation
+  source is unavailable, by placing the interface on the import path.
+- Plain `-H` continues to emit legacy `.di` files.
+
 Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
 lifetime and escape analysis (path-insensitive move state only, no automatic
