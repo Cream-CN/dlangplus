@@ -65,4 +65,13 @@ void main()
     require(seen == 20, "matchVoid ok");
     bad.matchVoid((int x) { seen = x; }, (string e) { seen = -1; });
     require(seen == -1, "matchVoid err");
+
+    auto payload = Result!(Payload, int).ok(Payload(3))
+        .map((Payload p) => Payload(p.value + 1));
+    require(payload.unwrap().value == 4, "payload map");
+
+    require(isResult!IntResult, "isResult true");
+    require(!isResult!int, "isResult false");
+
+    printf("DPP_RESULT_ALL_OK\n");
 }
