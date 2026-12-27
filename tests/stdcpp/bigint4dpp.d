@@ -252,6 +252,7 @@ void main()
 {
     testBigint4dpp();
     testDivisionFuzz();
+    testKaratsuba();
     testBigintX();
     writeln("BIGINT4DPP_ALL_OK");
 }
