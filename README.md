@@ -238,6 +238,18 @@ regular `std/*.d` Phobos build glob:
   only walk the active triangular region. Deliberately omitted as too niche:
   `gemm3m`, `gemmt`, packed storage variants and kernel entry points.
 
+Adversarial hardening
+---------------------
+
+Malformed and extreme inputs are covered by the `ADVERSARIAL` suite in
+`tests/stdcpp/adversarial.d`. The audit fixed Karatsuba scratch-buffer bounds
+and negative two's-complement shifts/bit operations in `std.bigint4dpp`,
+faster radix conversion for huge integers, exponent-overflow, precision and
+decimal-conversion limits in `std.realinf`, unbounded recursion, malformed
+numbers and huge numeric powers in `std.sympy4dpp`, and missing argument /
+leading-dimension / CBLAS-order validation in `std.blas4dpp` (invalid enums
+now return without aborting instead of raising `SwitchError`).
+
 Run the new standard library regression tests with a host LDC compiler while
 the local Phobos runtime has not been rebuilt:
 
