@@ -794,6 +794,65 @@ static void validateCapabilityAgainstOptions(const PackageManifest &m,
                          "` declares `needs-rtti`, but RTTI is disabled");
 }
 
+static bool findVendoredManifest(const std::string &baseDir,
+                                 const std::string &depName,
+                                 std::string &out)
+{
+    for (const char *subdir : {"vendor", "deps"})
+    {
+        std::string candidate = baseDir;
+        if (!candidate.empty() && candidate.back() != '/')
+            candidate += '/';
+        candidate += subdir;
+        candidate += '/';
+        candidate += depName;
+        candidate += "/dpp.toml";
+        if (llvm::sys::fs::exists(candidate))
+        {
+            out = candidate;
+            return true;
+        }
+    }
+    return false;
+}
+
+struct LockEntry
+{
+    std::string version;
+    int line = 0;
+};
+
+static bool parseLockfileImpl(const std::string &path,
+                              std::map<std::string, LockEntry> &entries,
+                              std::vector<std::string> &errors)
+{
+    RawManifest raw;
+    std::set<std::string> sections = {"resolved"};
+    if (!parseMiniToml(path, sections, true, raw, errors))
+        return false;
+    size_t before = errors.size();
+    entries.clear();
+    for (const auto &dep : raw.dependencies)
+    {
+        SemVer v;
+        std::string err;
+        if (!parseSemVer(dep.second.first, v, err))
+        {
+            errors.push_back(path + ":" + std::to_string(dep.second.second) +
+                             ": dependency `" + dep.first + "`: " + err);
+            continue;
+        }
+        if (entries.count(dep.first))
+        {
+            errors.push_back(path + ":" + std::to_string(dep.second.second) +
+                             ": duplicate lock entry `" + dep.first + "`");
+            continue;
+        }
+        entries[dep.first] = {dep.second.first, dep.second.second};
+    }
+    return errors.size() == before;
+}
+
 } // namespace
 
 } // namespace dpp
