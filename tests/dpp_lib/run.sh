@@ -137,6 +137,25 @@ check_fail needs_exceptions_with_off 'declares `needs-exceptions`, but exception
 check_fail needs_rtti_with_disabled 'declares `needs-rtti`, but RTTI is disabled' \
     "$LDC" -fno-rtti --dpp-manifest=needs_rtti/dpp.toml --dpp-manifest-only
 
+# 10-15. Vendored dependency graph, capability propagation, lockfile and cycles.
+mkdir -p vendor_pkg/vendor/foo vendor_pkg/vendor/bar
+write_manifest vendor_pkg/dpp.toml root 1.0.0 '["no-gc"]'
+printf '\n[dependencies]\nfoo = "^1.2.0"\n' >> vendor_pkg/dpp.toml
+write_manifest vendor_pkg/vendor/foo/dpp.toml foo 1.3.0 '["needs-io"]'
+printf '\n[dependencies]\nbar = "~2.1.0"\n' >> vendor_pkg/vendor/foo/dpp.toml
+write_manifest vendor_pkg/vendor/bar/dpp.toml bar 2.1.4 '["no-gc"]'
+check_fail dependency_capability_not_declared 'dependency `foo` declares `needs-io`, but package `root` does not declare it in capabilities' \
+    "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only
+
+write_manifest vendor_pkg/dpp.toml root 1.0.0 '["no-gc", "needs-io"]'
+printf '\n[dependencies]\nfoo = "^1.2.0"\n' >> vendor_pkg/dpp.toml
+cat > vendor_pkg/dpp.lock <<'L'
+[resolved]
+foo = "1.3.0"
+bar = "2.1.4"
+L
+check_ok vendored_dependencies_and_lock "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only
+
 
 echo "D++ library management tests: $count passed"
 exit "$fail"
