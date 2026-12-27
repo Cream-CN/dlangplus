@@ -237,6 +237,33 @@ integrals, general multivariate factorization or the complete SymPy API.
 Unsupported operations either remain unevaluated (integrals) or raise a
 `SympyException` (for example non-polynomial `solve`).
 
+Mixed C/C++ and D++ compilation
+-------------------------------
+
+With `--dpp-mixed`, C and C++ source files may be listed alongside `.d` files
+on the driver command line. Recognized extensions are `.c` for C and `.cc`,
+`.cpp`, `.cxx`, `.c++` and `.C` for C++. The driver compiles each mixed source
+with Clang (`clang`/`clang++`) when available, falling back to GCC
+(`gcc`/`g++`), then passes the resulting objects to the normal D++ linker:
+
+```sh
+ldc2 --dpp-mixed app.d helper.c wrapper.cpp -Iinclude -L=-Lbuild/lib \
+    -L=-lsympy4dpp -of=app
+```
+
+- `--dpp-mixed-cc=<path>` / `--dpp-mixed-cxx=<path>`, or `$DPP_CC` /
+  `$DPP_CXX`, override compiler selection. Without them the driver prefers
+  `clang`/`clang++` and falls back to `gcc`/`g++`/`c++`.
+- D `-I` import directories are forwarded as C/C++ include paths; `-g` and the
+  optimization level are mirrored, `-Xcc` compile flags are forwarded (linker-
+  only switches are kept for the final link), and C++ sources default to
+  `-std=c++17` unless a `-std=` flag is supplied through `-Xcc`.
+- The C++ runtime (`-lstdc++`, or `-lc++` for `-stdlib=libc++`) is linked
+  automatically when any C++ source is present. Mixed sources are compiled on
+  GCC/Clang-style toolchains; MSVC targets are not supported yet.
+- Without `--dpp-mixed`, existing LDC behavior (including ImportC for `.c`
+  files) is unchanged.
+
 Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
 lifetime and escape analysis (path-insensitive move state only, no automatic
