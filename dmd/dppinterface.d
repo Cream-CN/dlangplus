@@ -41,6 +41,29 @@ private void validateSymbol(Dsymbol s)
         error(s.loc, "static constructors/destructors are not allowed in a .dppi interface file");
         return;
     }
+    if (auto f = s.isFuncDeclaration())
+    {
+        if (f.fbody)
+            error(f.loc, "function body is not allowed in a .dppi interface file; declare `%s` without a body", f.toPrettyChars());
+        return;
+    }
+    if (s.isTemplateDeclaration())
+        return; // template definitions are part of the declaration interface
+    if (auto ad = s.isAttribDeclaration())
+    {
+        validateList(ad.decl);
+        if (ad.dsym == DSYM.conditionalDeclaration || ad.dsym == DSYM.staticIfDeclaration)
+        {
+            auto cd = cast(ConditionalDeclaration) ad;
+            validateList(cd.elsedecl);
+        }
+        return;
+    }
+    if (auto agg = s.isAggregateDeclaration())
+    {
+        validateList(agg.members);
+        return;
+    }
 }
 
 extern (D) void dppValidateInterface(Module m)
