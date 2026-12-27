@@ -1212,6 +1212,39 @@ static std::string findDppManifest(const Strings &files) {
   return {};
 }
 
+static bool loadDppManifest(const Strings &files) {
+  const std::string manifestPath = findDppManifest(files);
+  if (manifestPath.empty()) {
+    if (dppManifestOnly) {
+      error(Loc(), "--dpp-manifest-only: no `dpp.toml` manifest found");
+      return false;
+    }
+    return true;
+  }
+
+  dpp::ManifestOptions manifestOptions;
+  manifestOptions.exceptionsEnabled = !fNoExceptions && !exceptionsDisabled();
+  manifestOptions.rttiEnabled = !fNoRTTI;
+  manifestOptions.lockfilePath = dppLockfile;
+
+  dpp::PackageManifest root;
+  std::vector<std::string> manifestErrors;
+  const bool ok = dpp::loadAndValidatePackage(
+      manifestPath, manifestOptions, root, manifestErrors);
+  for (const auto &e : manifestErrors)
+    error(Loc(), "D++ package manifest: %s", e.c_str());
+  if (!ok)
+    return false;
+
+  global.params.dppManifestPresent = true;
+  global.params.dppPackageNoGC = root.hasNoGC();
+  global.params.dppPackageNeedsUseGC = root.needsUseGC();
+  if (dppManifestOnly)
+    message("D++ package `%s` %s: manifest valid", root.name.c_str(),
+            root.version.c_str());
+  return true;
+}
+
 int cppmain() {
   exe_path::initialize(allArguments[0]);
 
