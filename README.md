@@ -147,6 +147,12 @@ Supported manifest rules:
   checked for missing/unknown entries, semver compatibility, and agreement
   with vendored manifest versions. `--dpp-lock=<path>` selects an explicit
   lockfile.
+- `--dpp-lock-write` generates or refreshes `dpp.lock` from the validated
+  vendored manifests (sorted by dependency name), overwriting a stale lock. It
+  combines with `--dpp-lock=<path>` to write elsewhere and with
+  `--dpp-manifest-only` to stop after writing. Every required dependency must
+  be vendored under `vendor/<name>/` or `deps/<name>/`; otherwise the command
+  reports which dependency is missing and leaves the lockfile untouched.
 - Cyclic module `import` graphs are rejected at compile time with the cycle
   path, e.g. `D++ cyclic import detected: a -> b -> c -> a`. Runtime and
   standard library modules are temporarily exempt so druntime/Phobos can be
