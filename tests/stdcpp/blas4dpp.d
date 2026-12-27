@@ -2,6 +2,8 @@ import std.blas4dpp;
 import std.stdio;
 import std.math : abs;
 
+@usegc:
+
 int failures = 0;
 int checks = 0;
 

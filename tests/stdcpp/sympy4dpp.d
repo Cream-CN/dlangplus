@@ -2,6 +2,8 @@
 import std.sympy4dpp;
 import std.stdio;
 
+@usegc:
+
 void expect(string got, string want, string what) {
     if (got != want) {
         writeln("FAIL ", what, ": got `", got, "` want `", want, "`");

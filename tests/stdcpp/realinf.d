@@ -3,6 +3,8 @@ import std.realinf;
 import std.bigint4dpp;
 import std.stdio;
 
+@usegc:
+
 
 void expect(T)(T got, T want, string what) {
     if (got != want) { writeln("FAIL ", what, ": got ", got, " want ", want); assert(0); }
