@@ -178,8 +178,10 @@ regular `std/*.d` Phobos build glob:
   for single/double precision. It exports OpenBLAS-compatible Fortran symbols
   (`sgemm_` ... `ztrsm_`) and CBLAS symbols (`cblas_sgemm` ... `cblas_ztrsm`),
   supports row-major and column-major layouts, and also provides D-friendly
-  typed wrappers. Deliberately omitted as too niche: `gemm3m`, `gemmt`, packed
-  storage variants and kernel entry points.
+  typed wrappers. `gemm` uses a cache-blocked packed micro-kernel, and `symm`,
+  `hemm`, `syrk`, `herk`, `syr2k` and `her2k` are lowered onto it; `trmm`/`trsm`
+  only walk the active triangular region. Deliberately omitted as too niche:
+  `gemm3m`, `gemmt`, packed storage variants and kernel entry points.
 
 Run the new standard library regression tests with a host LDC compiler while
 the local Phobos runtime has not been rebuilt:
