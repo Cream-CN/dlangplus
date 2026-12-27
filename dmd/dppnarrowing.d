@@ -132,3 +132,21 @@ private extern (C++) class NarrowingChecker : SemanticTimeTransitiveVisitor
             reportNarrowing(e.loc, e.e1.type, e.to);
     }
 }
+
+extern (D) void dppCheckNarrowing(FuncDeclaration f)
+{
+    if (!f || !f.fbody || global.params.dppLegacyD)
+        return;
+    if (f.storage_class & STC.unsafe)
+        return;
+    if (Module m = f.getModule())
+    {
+        if (m.dppUnsafe)
+            return;
+    }
+    if (dppNarrowingExemptModule(f))
+        return;
+
+    auto checker = new NarrowingChecker(f);
+    f.fbody.accept(checker);
+}
