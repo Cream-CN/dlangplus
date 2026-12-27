@@ -33,6 +33,7 @@
 #include "driver/configfile.h"
 #include "driver/cpreprocessor.h"
 #include "driver/dcomputecodegenerator.h"
+#include "driver/dpp_manifest.h"
 #include "driver/exe_path.h"
 #include "driver/ldc-version.h"
 #include "driver/linker.h"
