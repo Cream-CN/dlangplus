@@ -81,6 +81,21 @@ capabilities = ["no-gc", "needs-io"]
 T
 check_ok valid_top_manifest_only "$LDC" --dpp-manifest=valid_top/dpp.toml --dpp-manifest-only
 
+# 2. Valid [package] + [dependencies] tables.
+mkdir -p valid_tables
+cat > valid_tables/dpp.toml <<'T'
+[package]
+name = "demo_tables"
+version = "0.2.0-beta.1+build"
+target = "x86_64-linux"
+capabilities = []
+
+[dependencies]
+foo = "^1.2.0"
+bar = ">=2.0.0, <3.0.0"
+T
+check_ok valid_tables_manifest_only "$LDC" --dpp-manifest=valid_tables/dpp.toml --dpp-manifest-only
+
 
 echo "D++ library management tests: $count passed"
 exit "$fail"
