@@ -509,8 +509,10 @@ dmd -cov -unittest myprog.d
                 $(LI $(B File extensions): Modules are matched to files with specific
                 file extensions. The order in which each extension is searched is as follows:
                     $(OL
+                        $(LI `.dppi`)
                         $(LI `.di`)
                         $(LI `.d`)
+                        $(LI `package.dppi`)
                         $(LI `package.di`)
                         $(LI `package.d`)
                         $(LI `.i`)

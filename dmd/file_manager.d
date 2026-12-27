@@ -22,11 +22,12 @@ import dmd.location;
 
 enum package_d  = "package." ~ mars_ext;
 enum package_di = "package." ~ hdr_ext;
+enum package_dppi = "package." ~ dppi_ext;
 
 /// Returns: whether a file with `name` is a special "package.d" module
 bool isPackageFileName(scope FileName fileName) nothrow
 {
-    return FileName.equals(fileName.name, package_d) || FileName.equals(fileName.name, package_di);
+    return FileName.equals(fileName.name, package_d) || FileName.equals(fileName.name, package_di) || FileName.equals(fileName.name, package_dppi);
 }
 
 // A path stack that allows one to go up and down the path using directory
@@ -176,7 +177,8 @@ nothrow:
         whichPathFoundThis = -1;
 
         // List of extensions to match, in order of precedence.
-        const(char)[][2] extensions = [
+        const(char)[][3] extensions = [
+            FileName.forceExt(filename, dppi_ext),
             FileName.forceExt(filename, hdr_ext),
             FileName.forceExt(filename, mars_ext),
         ];
@@ -232,6 +234,11 @@ nothrow:
                  * Therefore, the result should be: filename/package.d
                  * iff filename/package.d is a file
                  */
+                const np = FileName.combine(n, package_dppi);
+                if (FileName.exists(np) == 1)
+                    return np;
+                FileName.free(np.ptr);
+
                 const ni = FileName.combine(n, package_di);
                 if (FileName.exists(ni) == 1)
                     return ni;

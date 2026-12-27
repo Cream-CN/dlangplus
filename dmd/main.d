@@ -593,7 +593,8 @@ version (IN_LLVM) {} else
             if (m.docfile)
                 m.setDocfile();
             if (m.hdrfile)
-                m.hdrfile = m.setOutfilename(params.dihdr.name, params.dihdr.dir, m.arg, hdr_ext);
+                m.hdrfile = m.setOutfilename(params.dihdr.name, params.dihdr.dir, m.arg,
+                    params.dppDppi ? dppi_ext : hdr_ext);
         }
 
 version (IN_LLVM)

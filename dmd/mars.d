@@ -1914,6 +1914,7 @@ bool parseCommandLine(const ref Strings arguments, const size_t argc, out Param 
                 if (ext &&
                     FileName.equals(ext, mars_ext) == 0 &&
                     FileName.equals(ext, hdr_ext) == 0 &&
+                    FileName.equals(ext, dppi_ext) == 0 &&
                     FileName.equals(ext, i_ext) == 0 &&
                     FileName.equals(ext, h_ext) == 0 &&
                     FileName.equals(ext, c_ext) == 0)
@@ -2079,6 +2080,7 @@ version (IN_LLVM) {} else
      */
     if (FileName.equals(ext, mars_ext) ||
         FileName.equals(ext, hdr_ext ) ||
+        FileName.equals(ext, dppi_ext) ||
         FileName.equals(ext, dd_ext  ) ||
         FileName.equals(ext, c_ext   ) ||
         FileName.equals(ext, h_ext   ) ||
