@@ -424,6 +424,7 @@ extern (C++) final class Module : Package
         }
         else if (!FileName.equalsExt(srcfilename, mars_ext) &&
                  !FileName.equalsExt(srcfilename, hdr_ext) &&
+                 !FileName.equalsExt(srcfilename, dppi_ext) &&
                  !FileName.equalsExt(srcfilename, c_ext) &&
                  !FileName.equalsExt(srcfilename, h_ext) &&
                  !FileName.equalsExt(srcfilename, i_ext) &&
@@ -780,6 +781,11 @@ else
          */
         if (FileName.equalsExt(arg, hdr_ext))
             filetype = FileType.dhdr;
+        if (FileName.equalsExt(arg, dppi_ext))
+        {
+            filetype = FileType.dhdr;
+            dppInterfaceFile = true;
+        }
 
         /// Promote `this` to a root module if requested via `-i`
         void checkCompiledImport()
