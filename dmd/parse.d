@@ -1432,6 +1432,10 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
     private void dppCaptureTemplate(AST.TemplateDeclaration td, Loc loc)
     {
+        if (!global.params.dppMetadataPath)
+            return;
+        if (!td.dppReason && !td.dppDoc)
+            return;
         dppRecordTemplate(dppCurrentModuleName(), dppCurrentFileName(), loc,
             td.ident ? td.ident.toChars() : null, td.dppReason, td.dppDoc);
     }
@@ -1517,14 +1521,29 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                             error("expected a string literal as the `@trusted` reason");
                             return stc;
                         }
-                        string trustedReason = token.ustring[0 .. token.len].idup;
-                        if (token.ustring[0] == '\0')
+                        const(char)[] trustedText = token.ustring[0 .. token.len];
+                        if (trustedText.length == 0)
                             error("`@trusted` reason must not be empty");
+                        else
+                        {
+                            foreach (ubyte c; cast(const(ubyte)[]) trustedText)
+                            {
+                                if (c == 0)
+                                {
+                                    error("`@trusted` reason must not contain NUL bytes");
+                                    break;
+                                }
+                            }
+                        }
+                        string trustedReason;
+                        if (global.params.dppMetadataPath)
+                            trustedReason = trustedText.idup;
                         nextToken(); // )
                         if (token.value != TOK.rightParenthesis)
                             error("expected `)` after `@trusted` reason");
-                        dppRecordTrusted(dppCurrentModuleName(), dppCurrentFileName(),
-                            trustedLoc, trustedReason);
+                        if (global.params.dppMetadataPath)
+                            dppRecordTrusted(dppCurrentModuleName(), dppCurrentFileName(),
+                                trustedLoc, trustedReason);
                         return stc;
                     }
                     if (global.params.dppCheckTrusted && !dppTrustedAuditExemptModule())
@@ -1796,6 +1815,17 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             const(char)[] text = token.ustring[0 .. token.len];
             if (text.length == 0)
                 error(loc, "`@%s` message must not be empty", name);
+            else
+            {
+                foreach (ubyte c; cast(const(ubyte)[]) text)
+                {
+                    if (c == 0)
+                    {
+                        error(loc, "`@%s` message must not contain NUL bytes", name);
+                        break;
+                    }
+                }
+            }
 
             auto copy = cast(char*)mem.xmalloc_noscan(text.length + 1);
             copy[0 .. text.length] = text[];
