@@ -278,6 +278,7 @@ void testCommonInterfaces() {
 }
 
 void main() {
+    testCommonInterfaces();
     testConstructorsAndPrinting();
     testExpandFactorSimplify();
     testCalculus();
