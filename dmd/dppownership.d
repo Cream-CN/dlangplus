@@ -11,6 +11,7 @@
 module dmd.dppownership;
 
 
+import dmd.arraytypes;
 import dmd.astcodegen;
 import dmd.astenums;
 import dmd.declaration;
@@ -35,6 +36,37 @@ private enum Ownership
     borrow,
 }
 
+private bool[Module] dppBorrowDeclsChecked;
+
+private extern (D) void checkBorrowDeclScope(Dsymbols* members)
+{
+    if (!members)
+        return;
+    foreach (s; *members)
+    {
+        if (!s)
+            continue;
+        if (auto v = s.isVarDeclaration())
+        {
+            if (!v.isParameter() && ownershipOf(v) == Ownership.borrow)
+                .error(v.loc, "`borrow` variable `%s` must be a local automatic variable", v.toChars());
+        }
+        else if (auto a = s.isAggregateDeclaration())
+        {
+            if (a.members)
+                checkBorrowDeclScope(a.members);
+        }
+    }
+}
+
+private extern (D) void checkModuleBorrowDeclarations(Module m)
+{
+    if (!m || dppBorrowDeclsChecked.get(m, false))
+        return;
+    dppBorrowDeclsChecked[m] = true;
+    checkBorrowDeclScope(m.members);
+}
+
 extern (D) void dppCheckOwnership(FuncDeclaration f)
 {
     if (!f || !f.fbody || global.params.dppLegacyD)
@@ -48,6 +80,7 @@ extern (D) void dppCheckOwnership(FuncDeclaration f)
             return;
         if (dppIsRuntimeOrStdModule(m))
             return;
+        checkModuleBorrowDeclarations(m);
     }
 
     auto checker = new OwnershipChecker(f);
@@ -263,6 +296,11 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
             .error(dst.loc, "cannot copy `own` value `%s` into non-own variable `%s`; use `own` or `borrow`",
                 srcVar.toChars(), dst.toChars());
         }
+        else if (srcVar && srcKind == Ownership.borrow)
+        {
+            .error(dst.loc, "cannot initialize plain variable `%s` from `borrow` value `%s`; declare it `borrow`",
+                dst.toChars(), srcVar.toChars());
+        }
         else if (!srcVar && callKind == Ownership.own)
         {
             .error(dst.loc, "cannot initialize non-own variable `%s` with an `own` result", dst.toChars());
@@ -281,6 +319,9 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
 
     override void visit(VarDeclaration v)
     {
+        if (!v.isParameter() && ownershipOf(v) == Ownership.borrow && !isLocalAutomatic(v))
+            .error(v.loc, "`borrow` variable `%s` must be a local automatic variable", v.toChars());
+
         if (!v._init)
             return;
 
@@ -393,6 +434,11 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
             .error(e.loc, "cannot copy `own` value `%s` into non-own variable `%s`; use `own` or `borrow`",
                 src.toChars(), dst.toChars());
         }
+        else if (src && srcKind == Ownership.borrow)
+        {
+            .error(e.loc, "cannot assign `borrow` value `%s` to plain variable `%s`; declare it `borrow`",
+                src.toChars(), dst.toChars());
+        }
         else if (callKind == Ownership.own)
         {
             .error(e.loc, "cannot assign an `own` result to non-own variable `%s`", dst.toChars());
@@ -455,6 +501,11 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
             if (srcKind == Ownership.own)
             {
                 .error(callLoc, "cannot copy `own` value `%s` into non-own parameter `%s`; pass it as `borrow` or `own`",
+                    src.toChars(), param.toChars());
+            }
+            else if (srcKind == Ownership.borrow)
+            {
+                .error(callLoc, "cannot pass `borrow` value `%s` to non-own parameter `%s`; declare the parameter `borrow`",
                     src.toChars(), param.toChars());
             }
         }
