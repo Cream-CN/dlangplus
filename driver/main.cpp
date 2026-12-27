@@ -570,7 +570,12 @@ void parseCommandLine(Strings &sourceFiles) {
       if (file == "-") {
         global.params.readStdin = true;
       } else {
-        sourceFiles.push(opts::dupPathString(file).ptr);
+        bool isCpp = false;
+        if (opts::dppMixed && classifyDppMixedSource(file, isCpp)) {
+          dppMixedSources.push_back({file, isCpp});
+        } else {
+          sourceFiles.push(opts::dupPathString(file).ptr);
+        }
       }
     }
   }
