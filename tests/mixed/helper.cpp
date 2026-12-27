@@ -1,6 +1,7 @@
 #include "helper.hpp"
 
 #include <string>
+#include <vector>
 
 extern "C" int cpp_len(const char *text) {
     std::string s(text);
@@ -9,3 +10,10 @@ extern "C" int cpp_len(const char *text) {
 }
 
 int cpp_add_one(int x) { return x + 1; }
+
+extern "C" int cpp_container_sum() {
+    std::vector<int> values = {1, 2, 3};
+    int total = 0;
+    for (int v : values) total += v;
+    return total;
+}
