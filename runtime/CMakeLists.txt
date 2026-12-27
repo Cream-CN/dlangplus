@@ -179,30 +179,6 @@ set(RUNTIME_DIR ${PROJECT_SOURCE_DIR}/druntime CACHE PATH "druntime root directo
 set(PHOBOS2_DIR ${PROJECT_SOURCE_DIR}/phobos CACHE PATH "Phobos root directory")
 set(JITRT_DIR ${PROJECT_SOURCE_DIR}/jit-rt CACHE PATH "jit runtime root directory")
 
-if(PHOBOS2_DIR AND CMAKE_CXX_COMPILER)
-    include(CheckCXXSourceCompiles)
-    if(MSVC)
-        set(CMAKE_REQUIRED_FLAGS "/std:c++17")
-    else()
-        set(CMAKE_REQUIRED_FLAGS "-std=c++17")
-    endif()
-    check_cxx_source_compiles([[
-        #include <boost/multiprecision/cpp_int.hpp>
-        #include <boost/multiprecision/cpp_dec_float.hpp>
-        int main() {
-            boost::multiprecision::cpp_int i = 1;
-            boost::multiprecision::cpp_dec_float_100 f = 1;
-            return static_cast<int>((i + 1).convert_to<int>() + (f > 0));
-        }
-    ]] SYMPY4DPP_HAVE_BOOST_MULTIPRECISION)
-    unset(CMAKE_REQUIRED_FLAGS)
-    if(SYMPY4DPP_HAVE_BOOST_MULTIPRECISION)
-        set(SYMPY4DPP_ENABLED ON)
-    else()
-        message(STATUS "Sympy4dpp: Boost.Multiprecision headers not found; native C++ library will not be built")
-    endif()
-endif()
-
 #
 # Gather source files.
 #
