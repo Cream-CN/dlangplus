@@ -96,6 +96,25 @@ bar = ">=2.0.0, <3.0.0"
 T
 check_ok valid_tables_manifest_only "$LDC" --dpp-manifest=valid_tables/dpp.toml --dpp-manifest-only
 
+# 3. Missing mandatory capabilities field.
+mkdir -p missing_caps
+write_manifest missing_caps/dpp.toml bad 1.0.0 '[]'
+sed -i '/capabilities/d' missing_caps/dpp.toml
+check_fail missing_capabilities 'missing required package field `capabilities`' \
+    "$LDC" --dpp-manifest=missing_caps/dpp.toml --dpp-manifest-only
+
+# 4. Unknown capability.
+mkdir -p unknown_cap
+write_manifest unknown_cap/dpp.toml bad 1.0.0 '["no-gc", "bogus"]'
+check_fail unknown_capability 'unknown capability `bogus`' \
+    "$LDC" --dpp-manifest=unknown_cap/dpp.toml --dpp-manifest-only
+
+# 5. Conflicting capabilities.
+mkdir -p conflict_cap
+write_manifest conflict_cap/dpp.toml bad 1.0.0 '["no-gc", "needs-usegc"]'
+check_fail conflicting_capabilities 'mutually exclusive' \
+    "$LDC" --dpp-manifest=conflict_cap/dpp.toml --dpp-manifest-only
+
 
 echo "D++ library management tests: $count passed"
 exit "$fail"
