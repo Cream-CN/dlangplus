@@ -34,6 +34,7 @@ import dmd.dinterpret;
 import dmd.dmodule;
 import dmd.dscope;
 import dmd.dppownership : dppCheckOwnership;
+import dmd.dppshared;
 import dmd.dppnarrowing : dppCheckNarrowing;
 import dmd.dstruct;
 import dmd.dsymbol;
@@ -1498,6 +1499,7 @@ else
         {
             dppCheckOwnership(funcdecl);
             dppCheckNarrowing(funcdecl);
+            dppCheckShared(funcdecl);
         }
         funcdecl.semanticRun = PASS.semantic3done;
         if ((global.errors != oldErrors) || (funcdecl.fbody && funcdecl.fbody.isErrorStatement()))
