@@ -86,17 +86,22 @@ implements the following subset:
   non-empty reason; runtime modules (`object`, `core.*`, `std.*`, `rt.*`,
   `ldc.*`, `etc.*`) are exempt so druntime/Phobos keep building.
 - `--dpp-metadata=<path>` writes structured metadata for every `@trusted`
-  reason and template `@reason`/`@doc` annotation in user modules as JSON
+  reason and annotated template (`@reason`/`@doc`) as JSON
   (`format: "dpp-metadata-v1"`, with `module`, `file`, `line`, `column`,
-  `kind`, `name`, `reason`, and `doc` fields). Runtime/standard modules
-  (`object`, `core.*`, `std.*`, `rt.*`, `ldc.*`, `etc.*`) are omitted. A
-  failure to open or write the metadata file fails the compilation.
+  `kind`, `name`, `reason`, and `doc` fields). Unannotated templates are not
+  recorded, and no module-name exemption is applied, so a user module named
+  `std.*` or `object` cannot silently bypass the export. Valid UTF-8 is
+  preserved and stray non-UTF-8 bytes in strings or file names are emitted as
+  `\u00XX` escapes so the JSON is always well-formed. A failure to open or
+  write the metadata file fails the compilation.
 - Template declarations and function templates accept `@reason("...")` and
   `@doc("...")` annotations (before or after the template constraint, or
   directly after the parameter list when there is no constraint). When a
   constraint fails, the diagnostic prints the reason and doc text; `-H` keeps
-  the annotations in generated headers. Empty or non-string messages and
-  duplicate annotations are rejected.
+  the annotations in generated headers. Empty or non-string messages,
+  messages containing NUL bytes, and duplicate annotations are rejected.
+  Outside template declarations, `@reason`/`@doc` remain ordinary postfix
+  user-defined attributes.
 - Numeric narrowing conversions that lose range or precision (for example
   `double` to `float`, `long` to `double`, and signed/unsigned changes that
   cannot represent the source range) are rejected by default; use an explicit
