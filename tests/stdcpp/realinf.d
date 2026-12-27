@@ -108,3 +108,9 @@ void testRealinfAdvanced() {
     writeln("REALINF_ADV_OK");
 }
 
+void main()
+{
+    testRealinfBasic();
+    testRealinfAdvanced();
+    writeln("REALINF_ALL_OK");
+}
