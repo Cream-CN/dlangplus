@@ -115,6 +115,19 @@ write_manifest conflict_cap/dpp.toml bad 1.0.0 '["no-gc", "needs-usegc"]'
 check_fail conflicting_capabilities 'mutually exclusive' \
     "$LDC" --dpp-manifest=conflict_cap/dpp.toml --dpp-manifest-only
 
+# 6. Invalid package version.
+mkdir -p bad_version
+write_manifest bad_version/dpp.toml bad '1.2' '[]'
+check_fail invalid_package_version 'invalid package version `1.2`' \
+    "$LDC" --dpp-manifest=bad_version/dpp.toml --dpp-manifest-only
+
+# 7. Invalid dependency requirement.
+mkdir -p bad_req
+write_manifest bad_req/dpp.toml bad 1.0.0 '[]'
+printf '\n[dependencies]\nfoo = ">=not-a-version"\n' >> bad_req/dpp.toml
+check_fail invalid_dependency_requirement 'dependency `foo`' \
+    "$LDC" --dpp-manifest=bad_req/dpp.toml --dpp-manifest-only
+
 
 echo "D++ library management tests: $count passed"
 exit "$fail"
