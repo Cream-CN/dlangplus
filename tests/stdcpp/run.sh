@@ -42,6 +42,8 @@ run_case SYMPY4DPP "$ROOT/tests/stdcpp/sympy4dpp.d" \
     "$ROOT/runtime/phobos/std/sympy4dpp.d" \
     "$ROOT/runtime/phobos/std/bigint4dpp.d" \
     "$ROOT/runtime/phobos/std/realinf.d"
+run_case DPP_RESULT "$ROOT/tests/stdcpp/dpp_result.d" \
+    "$ROOT/runtime/phobos/std/dpp/result.d"
 
 echo "$count test suites"
 exit "$fail"
