@@ -238,5 +238,14 @@ else
     fail=1
 fi
 
+check_ok lockfile_write_explicit_path "$LDC" --dpp-manifest=vendor_pkg/dpp.toml --dpp-manifest-only --dpp-lock-write --dpp-lock=vendor_pkg/custom.lock
+count=$((count + 1))
+if [ -f vendor_pkg/custom.lock ] && grep -F 'bar = "2.1.4"' vendor_pkg/custom.lock >/dev/null; then
+    echo "PASS lockfile_explicit_path_contents"
+else
+    echo "FAIL lockfile_explicit_path_contents"
+    fail=1
+fi
+
 echo "D++ library management tests: $count passed"
 exit "$fail"
