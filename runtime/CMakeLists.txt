@@ -893,6 +893,25 @@ include(jit-rt/DefineBuildJitRT.cmake)
 #
 
 set(libs_to_install)
+if(SYMPY4DPP_ENABLED)
+    # Native C++ symbolic engine and its C ABI. std.sympy4dpp links this
+    # library automatically via pragma(lib, "sympy4dpp").
+    add_library(sympy4dpp STATIC
+        ${PHOBOS2_DIR}/etc/sympy4dpp/sympy4dpp.cpp
+        ${PHOBOS2_DIR}/etc/sympy4dpp/sympy4dpp_c.cpp
+    )
+    target_include_directories(sympy4dpp PUBLIC
+        ${PHOBOS2_DIR}/etc/sympy4dpp)
+    target_compile_features(sympy4dpp PUBLIC cxx_std_17)
+    if(MSVC)
+        target_compile_options(sympy4dpp PRIVATE /EHsc)
+    endif()
+    set_target_properties(sympy4dpp PROPERTIES
+        OUTPUT_NAME sympy4dpp
+        ARCHIVE_OUTPUT_DIRECTORY "${build_libdir}"
+        POSITION_INDEPENDENT_CODE ON)
+    list(APPEND libs_to_install sympy4dpp)
+endif()
 # build host versions
 build_runtime_variants("" "${RT_CFLAGS}" "${LD_FLAGS}" "${LIB_SUFFIX}" libs_to_install)
 if(MULTILIB)
