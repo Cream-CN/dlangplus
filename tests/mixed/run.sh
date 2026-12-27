@@ -16,3 +16,13 @@ if [ -z "${CXX:-}" ]; then
     fi
 fi
 
+SYMPY_LIB=$TMP/sp4lib
+mkdir -p "$SYMPY_LIB"
+"$CXX" -std=c++17 -O2 -fPIC -I"$ROOT/runtime/phobos/etc/sympy4dpp" \
+    -c "$ROOT/runtime/phobos/etc/sympy4dpp/sympy4dpp.cpp" \
+    -o "$TMP/sympy4dpp.o"
+"$CXX" -std=c++17 -O2 -fPIC -I"$ROOT/runtime/phobos/etc/sympy4dpp" \
+    -c "$ROOT/runtime/phobos/etc/sympy4dpp/sympy4dpp_c.cpp" \
+    -o "$TMP/sympy4dpp_c.o"
+ar rcs "$SYMPY_LIB/libsympy4dpp.a" "$TMP/sympy4dpp.o" "$TMP/sympy4dpp_c.o"
+
