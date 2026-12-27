@@ -346,6 +346,7 @@ set(DRV_SRC
     driver/configfile.cpp
     driver/cpreprocessor.cpp
     driver/dcomputecodegenerator.cpp
+    driver/dpp_manifest.cpp
     driver/exe_path.cpp
     driver/targetmachine.cpp
     driver/toobj.cpp
@@ -364,6 +365,7 @@ set(DRV_HDR
     driver/cache_pruning.h
     driver/cl_helpers.h
     driver/cl_options.h
+    driver/dpp_manifest.h
     driver/cl_options_instrumentation.h
     driver/cl_options_sanitizers.h
     driver/cl_options-llvm.h
