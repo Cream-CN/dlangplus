@@ -1,0 +1,440 @@
+//===-- driver/dpp_manifest.cpp - D++ package manifest validation ---------===//
+//
+// Part of the dlangplus project. See LICENSE for details.
+//
+//===----------------------------------------------------------------------===//
+
+#include "dpp_manifest.h"
+#include "llvm/Support/FileSystem.h"
+#include "llvm/Support/Path.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <fstream>
+#include <map>
+#include <set>
+#include <sstream>
+
+namespace dpp {
+
+namespace {
+
+static std::string trim(const std::string &s)
+{
+    size_t begin = 0;
+    while (begin < s.size() && std::isspace(static_cast<unsigned char>(s[begin])))
+        ++begin;
+    size_t end = s.size();
+    while (end > begin && std::isspace(static_cast<unsigned char>(s[end - 1])))
+        --end;
+    return s.substr(begin, end - begin);
+}
+
+static bool isValidPackageName(const std::string &name)
+{
+    if (name.empty())
+        return false;
+    for (char c : name)
+    {
+        const auto u = static_cast<unsigned char>(c);
+        if (!(std::isalnum(u) || c == '_' || c == '-' || c == '.'))
+            return false;
+    }
+    return name.front() != '.' && name.back() != '.';
+}
+
+static std::string stripComment(const std::string &line)
+{
+    bool inString = false;
+    bool escaped = false;
+    for (size_t i = 0; i < line.size(); ++i)
+    {
+        const char c = line[i];
+        if (inString)
+        {
+            if (escaped)
+                escaped = false;
+            else if (c == '\\')
+                escaped = true;
+            else if (c == '"')
+                inString = false;
+        }
+        else if (c == '"')
+            inString = true;
+        else if (c == '#')
+            return line.substr(0, i);
+    }
+    return line;
+}
+
+static bool parseQuotedString(const std::string &s, size_t &pos,
+                              std::string &out, std::string &err)
+{
+    if (pos >= s.size() || s[pos] != '"')
+    {
+        err = "expected a double-quoted string";
+        return false;
+    }
+    ++pos;
+    out.clear();
+    while (pos < s.size())
+    {
+        char c = s[pos++];
+        if (c == '"')
+            return true;
+        if (c == '\\')
+        {
+            if (pos >= s.size())
+            {
+                err = "unterminated escape sequence in string";
+                return false;
+            }
+            char e = s[pos++];
+            switch (e)
+            {
+            case '"': out.push_back('"'); break;
+            case '\\': out.push_back('\\'); break;
+            case 'n': out.push_back('\n'); break;
+            case 't': out.push_back('\t'); break;
+            case 'r': out.push_back('\r'); break;
+            default:
+                err = std::string("unsupported escape sequence \\") + e;
+                return false;
+            }
+        }
+        else
+            out.push_back(c);
+    }
+    err = "unterminated string";
+    return false;
+}
+
+static void skipSpace(const std::string &s, size_t &pos)
+{
+    while (pos < s.size() && std::isspace(static_cast<unsigned char>(s[pos])))
+        ++pos;
+}
+
+static bool parseStringArray(const std::string &s, size_t &pos,
+                             std::vector<std::string> &out, std::string &err)
+{
+    skipSpace(s, pos);
+    if (pos >= s.size() || s[pos] != '[')
+    {
+        err = "expected an array of strings";
+        return false;
+    }
+    ++pos;
+    out.clear();
+    while (true)
+    {
+        skipSpace(s, pos);
+        if (pos >= s.size())
+        {
+            err = "unterminated array";
+            return false;
+        }
+        if (s[pos] == ']')
+        {
+            ++pos;
+            return true;
+        }
+        std::string item;
+        if (!parseQuotedString(s, pos, item, err))
+            return false;
+        out.push_back(item);
+        skipSpace(s, pos);
+        if (pos >= s.size())
+        {
+            err = "unterminated array";
+            return false;
+        }
+        if (s[pos] == ',')
+        {
+            ++pos;
+            continue;
+        }
+        if (s[pos] == ']')
+        {
+            ++pos;
+            return true;
+        }
+        err = "expected `,` or `]` in string array";
+        return false;
+    }
+}
+
+struct RawManifest
+{
+    std::map<std::string, std::pair<std::string, int>> values;
+    std::vector<std::pair<std::string, std::pair<std::string, int>>> dependencies;
+};
+
+static bool readFile(const std::string &path, std::string &content, std::string &err)
+{
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+    {
+        err = "unable to open `" + path + "`";
+        return false;
+    }
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    content = ss.str();
+    return true;
+}
+
+// Parse the small TOML subset used by D++ manifests. `allowedSections`
+// controls which table headers are accepted.
+static bool parseMiniToml(const std::string &path,
+                          const std::set<std::string> &allowedSections,
+                          bool lockfileMode,
+                          RawManifest &raw,
+                          std::vector<std::string> &errors)
+{
+    std::string content;
+    std::string ioErr;
+    if (!readFile(path, content, ioErr))
+    {
+        errors.push_back(ioErr);
+        return false;
+    }
+
+    std::istringstream in(content);
+    std::string rawLine;
+    int lineNo = 0;
+    std::string section;
+    size_t errorsBefore = errors.size();
+
+    while (std::getline(in, rawLine))
+    {
+        ++lineNo;
+        std::string line = trim(stripComment(rawLine));
+        while (!line.empty() && line.front() == '[' && line.find(']') == std::string::npos)
+        {
+            std::string more;
+            if (!std::getline(in, more))
+                break;
+            ++lineNo;
+            line += " " + trim(stripComment(more));
+        }
+        if (line.empty())
+            continue;
+
+        if (line.front() == '[')
+        {
+            if (line.back() != ']')
+            {
+                errors.push_back(path + ":" + std::to_string(lineNo) +
+                                 ": invalid table header");
+                continue;
+            }
+            section = trim(line.substr(1, line.size() - 2));
+            if (!allowedSections.count(section))
+            {
+                errors.push_back(path + ":" + std::to_string(lineNo) +
+                                 ": unknown or unsupported section `[" + section + "]`");
+            }
+            continue;
+        }
+
+        bool inString = false;
+        bool escaped = false;
+        size_t eq = std::string::npos;
+        for (size_t i = 0; i < line.size(); ++i)
+        {
+            char c = line[i];
+            if (inString)
+            {
+                if (escaped)
+                    escaped = false;
+                else if (c == '\\')
+                    escaped = true;
+                else if (c == '"')
+                    inString = false;
+            }
+            else if (c == '"')
+                inString = true;
+            else if (c == '=' && eq == std::string::npos)
+            {
+                eq = i;
+                break;
+            }
+        }
+        if (eq == std::string::npos)
+        {
+            errors.push_back(path + ":" + std::to_string(lineNo) +
+                             ": expected `key = value`");
+            continue;
+        }
+
+        std::string key = trim(line.substr(0, eq));
+        std::string value = trim(line.substr(eq + 1));
+        if (key.empty())
+        {
+            errors.push_back(path + ":" + std::to_string(lineNo) + ": empty key");
+            continue;
+        }
+        if (value.empty())
+        {
+            errors.push_back(path + ":" + std::to_string(lineNo) +
+                             ": missing value for key `" + key + "`");
+            continue;
+        }
+        if (!isValidPackageName(key))
+        {
+            errors.push_back(path + ":" + std::to_string(lineNo) +
+                             ": invalid key `" + key + "`");
+            continue;
+        }
+
+        std::string normalizedSection = section;
+        if (!lockfileMode && section == "package")
+            normalizedSection = "";
+
+        if (lockfileMode)
+        {
+            if (normalizedSection != "resolved")
+            {
+                errors.push_back(path + ":" + std::to_string(lineNo) +
+                                 ": lockfile entries must be in `[resolved]`");
+                continue;
+            }
+            std::string str;
+            std::string err;
+            size_t pos = 0;
+            if (!parseQuotedString(value, pos, str, err) || !trim(value.substr(pos)).empty())
+            {
+                errors.push_back(path + ":" + std::to_string(lineNo) +
+                                 ": " + (err.empty() ? "unexpected trailing characters" : err));
+                continue;
+            }
+            raw.dependencies.emplace_back(key, std::make_pair(str, lineNo));
+            continue;
+        }
+
+        if (normalizedSection == "dependencies")
+        {
+            std::string str;
+            std::string err;
+            size_t pos = 0;
+            if (!parseQuotedString(value, pos, str, err) || !trim(value.substr(pos)).empty())
+            {
+                errors.push_back(path + ":" + std::to_string(lineNo) +
+                                 ": dependency `" + key + "`: " +
+                                 (err.empty() ? "expected a string version requirement" : err));
+                continue;
+            }
+            raw.dependencies.emplace_back(key, std::make_pair(str, lineNo));
+            continue;
+        }
+
+        if (!normalizedSection.empty())
+        {
+            errors.push_back(path + ":" + std::to_string(lineNo) +
+                             ": unsupported section `[" + section + "]`");
+            continue;
+        }
+
+        if (key != "name" && key != "version" && key != "target" &&
+            key != "capabilities")
+        {
+            errors.push_back(path + ":" + std::to_string(lineNo) +
+                             ": unknown package field `" + key + "`");
+            continue;
+        }
+        if (raw.values.count(key))
+        {
+            errors.push_back(path + ":" + std::to_string(lineNo) +
+                             ": duplicate field `" + key + "`");
+            continue;
+        }
+
+        if (key == "capabilities")
+        {
+            std::vector<std::string> caps;
+            std::string err;
+            size_t pos = 0;
+            std::string joined = value;
+            // Support a simple multi-line array by joining until `]`.
+            while (joined.find(']') == std::string::npos)
+            {
+                std::string more;
+                if (!std::getline(in, more))
+                    break;
+                ++lineNo;
+                joined += " " + trim(stripComment(more));
+            }
+            if (!parseStringArray(joined, pos, caps, err) ||
+                !trim(joined.substr(pos)).empty())
+            {
+                errors.push_back(path + ":" + std::to_string(lineNo) +
+                                 ": invalid `capabilities`: " +
+                                 (err.empty() ? "unexpected trailing characters" : err));
+                continue;
+            }
+            std::string encoded;
+            for (const auto &cap : caps)
+            {
+                if (!encoded.empty())
+                    encoded += ",";
+                encoded += cap;
+            }
+            raw.values[key] = {encoded, lineNo};
+            continue;
+        }
+
+        std::string str;
+        std::string err;
+        size_t pos = 0;
+        if (!parseQuotedString(value, pos, str, err) || !trim(value.substr(pos)).empty())
+        {
+            errors.push_back(path + ":" + std::to_string(lineNo) +
+                             ": field `" + key + "`: " +
+                             (err.empty() ? "expected a string value" : err));
+            continue;
+        }
+        raw.values[key] = {str, lineNo};
+    }
+
+    return errors.size() == errorsBefore;
+}
+
+static std::vector<std::string> splitChar(const std::string &s, char sep)
+{
+    std::vector<std::string> parts;
+    size_t start = 0;
+    while (true)
+    {
+        size_t pos = s.find(sep, start);
+        if (pos == std::string::npos)
+        {
+            parts.push_back(s.substr(start));
+            break;
+        }
+        parts.push_back(s.substr(start, pos - start));
+        start = pos + 1;
+    }
+    return parts;
+}
+
+static bool parseUintPart(const std::string &part, uint64_t &out)
+{
+    if (part.empty())
+        return false;
+    if (part.size() > 1 && part.front() == '0')
+        return false;
+    uint64_t value = 0;
+    for (char c : part)
+    {
+        if (!std::isdigit(static_cast<unsigned char>(c)))
+            return false;
+        value = value * 10 + static_cast<uint64_t>(c - '0');
+    }
+    out = value;
+    return true;
+}
+
+} // namespace
+} // namespace dpp
