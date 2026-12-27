@@ -17,7 +17,7 @@ for src in "$ROOT"/tests/dpp/*.d; do
     flags=$(sed -n 's/^\/\/ FLAGS: //p' "$src")
     log="$TMP/$name.log"
 
-    if "$LDC" $flags -c "$src" -of="$TMP/${name%.d}.o" >"$log" 2>&1; then
+    if "$LDC" $flags -I="$ROOT/tests/dpp/imports" -c "$src" -of="$TMP/${name%.d}.o" >"$log" 2>&1; then
         status=0
     else
         status=$?

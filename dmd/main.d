@@ -40,6 +40,7 @@ import dmd.dtemplate;
 import dmd.dtoh;
 // IN_LLVM import dmd.glue : generateCodeAndWrite, ObjcGlue_initialize;
 import dmd.dmodule;
+import dmd.dppmodules : dppCheckImportCycles;
 // IN_LLVM import dmd.dmsc : backend_init, backend_term;
 import dmd.doc;
 import dmd.dsymbol;
@@ -722,6 +723,8 @@ version (IN_LLVM) {} else
     //if (global.errors)
     //    fatal();
     runDeferredSemantic();
+    if (!global.params.dppLegacyD && !global.errors)
+        dppCheckImportCycles();
     if (Module.deferred.length)
     {
         for (size_t i = 0; i < Module.deferred.length; i++)
