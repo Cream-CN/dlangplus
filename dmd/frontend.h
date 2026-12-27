@@ -1747,6 +1747,8 @@ public:
     Expression* lastConstraint;
     Array<Expression* > lastConstraintNegs;
     Array<RootObject* >* lastConstraintTiargs;
+    const char* dppReason;
+    const char* dppDoc;
     TemplateDeclaration* syntaxCopy(Dsymbol* __param_0_) override;
     const char* kind() const override;
     const char* toCharsNoConstraints() const;

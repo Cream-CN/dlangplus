@@ -1717,6 +1717,69 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
     }
 
     /**************************************
+     * Parse D++ template annotations `@reason("...")` and `@doc("...")`
+     * that may follow a template constraint (or template parameter list).
+     */
+    private void parseDppTemplateAnnotations(ref const(char)* reason, ref const(char)* doc)
+    {
+        while (token.value == TOK.at)
+        {
+            Token* next = peek(&token);
+            if (next.value != TOK.identifier)
+                break;
+            const(char)* name = next.ident.toChars();
+            const bool isReason = strcmp(name, "reason") == 0;
+            const bool isDoc = strcmp(name, "doc") == 0;
+            if (!isReason && !isDoc)
+                break;
+
+            const loc = token.loc;
+            nextToken(); // @
+            nextToken(); // reason / doc
+            if (token.value != TOK.leftParenthesis)
+            {
+                error(loc, "`@%s` requires a string literal argument", name);
+                continue;
+            }
+            nextToken(); // (
+            if (token.value != TOK.string_)
+            {
+                error(loc, "`@%s` requires a string literal argument", name);
+                return;
+            }
+
+            const(char)[] text = token.ustring[0 .. token.len];
+            if (text.length == 0)
+                error(loc, "`@%s` message must not be empty", name);
+
+            auto copy = cast(char*)mem.xmalloc_noscan(text.length + 1);
+            copy[0 .. text.length] = text[];
+            copy[text.length] = '\0';
+
+            if (isReason)
+            {
+                if (reason)
+                    error(loc, "duplicate `@reason` template annotation");
+                else
+                    reason = copy;
+            }
+            else
+            {
+                if (doc)
+                    error(loc, "duplicate `@doc` template annotation");
+                else
+                    doc = copy;
+            }
+
+            nextToken(); // string
+            if (token.value != TOK.rightParenthesis)
+                error(loc, "expected `)` after `@%s` message", name);
+            else
+                nextToken();
+        }
+    }
+
+    /**************************************
      * Parse constraint.
      * Constraint is of the form:
      *      if ( ConstraintExpression )
@@ -1744,6 +1807,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         AST.TemplateParameters* tpl;
         AST.Dsymbols* decldefs;
         AST.Expression constraint = null;
+        const(char)* dppReason = null;
+        const(char)* dppDoc = null;
         const loc = token.loc;
 
         nextToken();
@@ -1758,7 +1823,9 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         if (!tpl)
             return null;
 
+        parseDppTemplateAnnotations(dppReason, dppDoc);
         constraint = parseConstraint();
+        parseDppTemplateAnnotations(dppReason, dppDoc);
 
         if (token.value != TOK.leftCurly)
         {
@@ -1769,6 +1836,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         decldefs = parseBlock(null);
 
         tempdecl = new AST.TemplateDeclaration(loc, id, tpl, constraint, decldefs, ismixin);
+        tempdecl.dppReason = dppReason;
+        tempdecl.dppDoc = dppDoc;
         return tempdecl;
     }
 
@@ -2693,6 +2762,10 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         }
 
         AST.Expression constraint = tpl ? parseConstraint() : null;
+        const(char)* dppReason = null;
+        const(char)* dppDoc = null;
+        if (tpl)
+            parseDppTemplateAnnotations(dppReason, dppDoc);
 
         AST.Type tf = new AST.TypeFunction(parameterList, null, linkage, stc); // ReturnType -> auto
         tf = AST.addSTC(tf, stc);
@@ -2711,7 +2784,10 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             // Wrap a template around it
             auto decldefs = new AST.Dsymbols();
             decldefs.push(s);
-            s = new AST.TemplateDeclaration(loc, f.ident, tpl, constraint, decldefs);
+            auto tempdecl = new AST.TemplateDeclaration(loc, f.ident, tpl, constraint, decldefs);
+            tempdecl.dppReason = dppReason;
+            tempdecl.dppDoc = dppDoc;
+            s = tempdecl;
         }
 
         return s;
@@ -3464,6 +3540,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
     {
         AST.TemplateParameters* tpl = null;
         AST.Expression constraint;
+        const(char)* dppReason = null;
+        const(char)* dppDoc = null;
         const loc = token.loc;
         TOK tok = token.value;
 
@@ -3483,7 +3561,9 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             {
                 // struct/class template declaration.
                 tpl = parseTemplateParameterList();
+                parseDppTemplateAnnotations(dppReason, dppDoc);
                 constraint = parseConstraint();
+                parseDppTemplateAnnotations(dppReason, dppDoc);
             }
         }
 
@@ -3502,6 +3582,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             if (constraint)
                 error("template constraints appear both before and after BaseClassList, put them before");
             constraint = parseConstraint();
+            parseDppTemplateAnnotations(dppReason, dppDoc);
         }
         if (constraint)
         {
@@ -3603,6 +3684,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             auto decldefs = new AST.Dsymbols();
             decldefs.push(a);
             auto tempdecl = new AST.TemplateDeclaration(loc, id, tpl, constraint, decldefs);
+            tempdecl.dppReason = dppReason;
+            tempdecl.dppDoc = dppDoc;
             return tempdecl;
         }
         return a;
@@ -4927,12 +5010,17 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                     deprecation("function cannot have enum storage class");
 
                 AST.Expression constraint = null;
+                const(char)* dppReason = null;
+                const(char)* dppDoc = null;
                 //printf("%s funcdecl t = %s, storage_class = x%lx\n", loc.toChars(), t.toChars(), storage_class);
                 auto f = new AST.FuncDeclaration(loc, Loc.initial, ident, storage_class | (disable ? STC.disable : STC.none), t);
                 if (pAttrs)
                     pAttrs.storageClass = STC.none;
                 if (tpl)
+                {
                     constraint = parseConstraint();
+                    parseDppTemplateAnnotations(dppReason, dppDoc);
+                }
                 AST.Dsymbol s = parseContracts(f, !!tpl);
                 auto tplIdent = s.ident;
 
@@ -4964,6 +5052,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                     auto decldefs = new AST.Dsymbols();
                     decldefs.push(s);
                     auto tempdecl = new AST.TemplateDeclaration(loc, tplIdent, tpl, constraint, decldefs);
+                    tempdecl.dppReason = dppReason;
+                    tempdecl.dppDoc = dppDoc;
                     s = tempdecl;
 
                     STC stc2 = STC.none;

@@ -270,6 +270,8 @@ version (IN_LLVM)
     Expression lastConstraint; /// the constraint after the last failed evaluation
     Array!Expression lastConstraintNegs; /// its negative parts
     Objects* lastConstraintTiargs; /// template instance arguments for `lastConstraint`
+    const(char)* dppReason; /// D++ `@reason("...")` template failure explanation
+    const(char)* dppDoc;    /// D++ `@doc("...")` template documentation hint
 
     extern (D) this(Loc loc, Identifier ident, TemplateParameters* parameters, Expression constraint, Dsymbols* decldefs, bool ismixin = false, bool literal = false)
     {
@@ -320,11 +322,16 @@ version (IN_LLVM)
                                           constraint ? constraint.syntaxCopy() : null,
                                           Dsymbol.arraySyntaxCopy(members), ismixin, literal);
         td.intrinsicName = intrinsicName;
+        td.dppReason = this.dppReason;
+        td.dppDoc = this.dppDoc;
         return td;
 }
 else
 {
-        return new TemplateDeclaration(loc, ident, p, constraint ? constraint.syntaxCopy() : null, Dsymbol.arraySyntaxCopy(members), ismixin, literal);
+        auto td = new TemplateDeclaration(loc, ident, p, constraint ? constraint.syntaxCopy() : null, Dsymbol.arraySyntaxCopy(members), ismixin, literal);
+        td.dppReason = this.dppReason;
+        td.dppDoc = this.dppDoc;
+        return td;
 }
     }
 
