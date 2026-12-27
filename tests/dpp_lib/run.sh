@@ -208,6 +208,5 @@ mkdir -p empty
 check_fail manifest_only_without_manifest 'no `dpp.toml` manifest found' \
     sh -c "cd empty && '$LDC' --dpp-manifest-only"
 
-
 echo "D++ library management tests: $count passed"
 exit "$fail"

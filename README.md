@@ -89,6 +89,55 @@ implements the following subset:
   `@unsafe { ... }` at module scope. Base D type checking and explicit D
   `@safe` checks are not disabled.
 
+Library and package management
+------------------------------
+
+The compiler includes a first-pass library manager driven by `dpp.toml`.
+Manifests are validated automatically when a `dpp.toml` is found next to the
+single source file (or in the current directory), or explicitly with
+`--dpp-manifest=<path>`. `--dpp-manifest-only` validates a manifest and exits
+without compiling.
+
+```toml
+name = "demo"
+version = "1.0.0"
+target = "x86_64-linux"
+capabilities = ["no-gc", "needs-io"]
+
+[dependencies]
+foo = "^1.2.0"
+```
+
+Supported manifest rules:
+
+- `name`, `version` (semantic version `MAJOR.MINOR.PATCH` with optional
+  pre-release/build metadata), `target`, and `capabilities` are mandatory.
+  `capabilities` must be declared even when empty (`capabilities = []`).
+  A `[package]` table is accepted as an alternative to top-level fields.
+- Capability tags are `no-gc`, `needs-usegc`, `needs-rtti`,
+  `needs-exceptions`, and `needs-io`. Unknown/duplicate tags and the
+  `no-gc` + `needs-usegc` conflict are rejected.
+- `needs-exceptions` is rejected when `-exceptions=off` is active;
+  `needs-rtti` is rejected with `-fno-rtti`.
+- When a manifest is active, a source function marked `@usegc` requires the
+  `needs-usegc` capability in `dpp.toml`, and is forbidden in a `no-gc`
+  package. A `no-gc` package also rejects GC operations and calls to
+  `@usegc` functions even inside `@unsafe` scopes (the package contract is
+  stronger than a local opt-out).
+- `[dependencies]` entries use semantic-version requirements (`1.2.3`,
+  `^1.2.0`, `~1.2.3`, `>=1.0.0, <2.0.0`, `*`). Vendored packages found at
+  `vendor/<name>/dpp.toml` or `deps/<name>/dpp.toml` are validated for name,
+  version, capability propagation (non-`no-gc` dependency capabilities must
+  be declared by the depending package), and dependency cycles.
+- An optional `dpp.lock` file in `[resolved]` form (`foo = "1.2.3"`) is
+  checked for missing/unknown entries, semver compatibility, and agreement
+  with vendored manifest versions. `--dpp-lock=<path>` selects an explicit
+  lockfile.
+- Cyclic module `import` graphs are rejected at compile time with the cycle
+  path, e.g. `D++ cyclic import detected: a -> b -> c -> a`. Runtime and
+  standard library modules are temporarily exempt so druntime/Phobos can be
+  bootstrapped; `-legacy-d` restores legacy D behavior.
+
 Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
 lifetime and escape analysis (path-insensitive move state only, no automatic
