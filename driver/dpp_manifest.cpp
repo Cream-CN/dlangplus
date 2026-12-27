@@ -1044,4 +1044,24 @@ struct GraphValidator
 
 } // namespace
 
+bool PackageManifest::hasCapability(const std::string &capability) const
+{
+    return std::find(capabilities.begin(), capabilities.end(), capability) !=
+           capabilities.end();
+}
+
+bool parseManifestFile(const std::string &path,
+                       PackageManifest &out,
+                       std::vector<std::string> &errors)
+{
+    RawManifest raw;
+    std::set<std::string> sections = {"", "package", "dependencies"};
+    size_t before = errors.size();
+    if (!parseMiniToml(path, sections, false, raw, errors))
+        return false;
+    if (!validateParsedManifest(path, raw, out, errors))
+        return false;
+    return errors.size() == before;
+}
+
 } // namespace dpp
