@@ -40,9 +40,13 @@ extern (D) void dppCheckOwnership(FuncDeclaration f)
 {
     if (!f || !f.fbody || global.params.dppLegacyD)
         return;
+    if (f.storage_class & STC.unsafe)
+        return;
 
     if (Module m = f.getModule())
     {
+        if (m.dppUnsafe)
+            return;
         const(char)* name = m.toChars();
         static immutable string[] prefixes = ["std.", "core.", "rt.", "ldc.", "etc."];
         foreach (prefix; prefixes)
@@ -166,6 +170,15 @@ private extern (C++) class OwnershipChecker : SemanticTimeTransitiveVisitor
     {
         this.func = f;
         this.returnOwnership = ownershipFromStc(f.storage_class);
+    }
+
+    override void visit(ScopeStatement s)
+    {
+        // D++: a statement-level `@unsafe { ... }` block opts out of
+        // ownership checking for the statements inside it.
+        if (s.stc & STC.unsafe)
+            return;
+        visit(s.statement);
     }
 
     static Ownership ownershipFromStc(STC stc)

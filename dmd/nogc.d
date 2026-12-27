@@ -490,11 +490,31 @@ private bool dppIsRuntimeModule(FuncDeclaration f)
  * Returns true if a GC operation in `f` (under `sc`) is rejected/warned by the
  * D++ default no-GC policy.
  */
+extern (D) bool dppIsUnsafeScope(Scope* sc, FuncDeclaration f)
+{
+    if (f && (f.storage_class & STC.unsafe))
+        return true;
+    if (f)
+    {
+        Module m = f.getModule();
+        if (m && m.dppUnsafe)
+            return true;
+    }
+    for (Scope* s = sc; s; s = s.enclosing)
+    {
+        if (s.stc & STC.unsafe)
+            return true;
+    }
+    return false;
+}
+
 extern (D) bool dppRequiresNoGC(Scope* sc, FuncDeclaration f)
 {
     if (global.params.dppLegacyD)
         return false;
     if (!f)
+        return false;
+    if (dppIsUnsafeScope(sc, f))
         return false;
     if (dppHasUseGC(sc, f))
         return false;
@@ -515,6 +535,8 @@ extern (D) bool dppCallAllowsUseGC(FuncDeclaration callee, Scope* sc, Loc loc)
         return true;
 
     FuncDeclaration caller = sc ? sc.func : null;
+    if (dppIsUnsafeScope(sc, caller))
+        return true;
     if (dppHasUseGC(sc, caller))
     {
         dppMarkUseGC(caller);
@@ -549,6 +571,8 @@ extern (D) void dppCheckRedundantUseGC(FuncDeclaration f)
         dppFunctionsUsingGC.remove(f);
 
     if (global.params.dppLegacyD || !global.params.dppWarnRedundantUseGC)
+        return;
+    if (dppIsUnsafeScope(null, f))
         return;
     if (!(f.storage_class & STC.usegc))
         return;

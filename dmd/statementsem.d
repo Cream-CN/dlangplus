@@ -502,9 +502,9 @@ Statement statementSemanticVisit(Statement s, Scope* sc)
         sym.parent = sc.scopesym;
         sym.endlinnum = ss.endloc.linnum;
         sc = sc.push(sym);
-        // D++ statement attribute blocks: make @usegc visible to the nested
-        // statements (including nested functions and closures).
-        sc.stc |= ss.stc & STC.usegc;
+        // D++ statement attribute blocks: make @usegc / @unsafe visible to
+        // the nested statements (including nested functions and closures).
+        sc.stc |= ss.stc & (STC.usegc | STC.unsafe);
 
         Statements* a = ss.statement.flatten(sc);
         if (a)
