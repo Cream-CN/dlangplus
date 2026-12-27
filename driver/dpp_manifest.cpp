@@ -1005,6 +1005,15 @@ struct GraphValidator
         return lockPath;
     }
 
+    static std::string formatLockfile(const std::map<std::string, std::string> &resolved)
+    {
+        std::ostringstream out;
+        out << "[resolved]\n";
+        for (const auto &entry : resolved)
+            out << entry.first << " = \"" << entry.second << "\"\n";
+        return out.str();
+    }
+
     bool validateLockfile(const std::string &explicitLock)
     {
         std::string lockPath = explicitLock;
