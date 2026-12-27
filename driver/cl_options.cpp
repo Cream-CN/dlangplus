@@ -671,6 +671,21 @@ cl::opt<bool, true> Wnarrowing(
     cl::desc("D++: warn instead of rejecting implicit numeric narrowing conversions"),
     cl::location(global.params.dppWarnNarrowing));
 
+cl::opt<bool> dppMixed(
+    "dpp-mixed", cl::ZeroOrMore,
+    cl::desc("D++: compile C/C++ source files (Clang preferred, GCC fallback) "
+             "and link them into the D++ program"));
+
+cl::opt<std::string> dppMixedCC(
+    "dpp-mixed-cc", cl::ZeroOrMore, cl::value_desc("path"),
+    cl::desc("D++: C compiler used by --dpp-mixed (default: $DPP_CC, then "
+             "clang, then gcc/cc)"));
+
+cl::opt<std::string> dppMixedCXX(
+    "dpp-mixed-cxx", cl::ZeroOrMore, cl::value_desc("path"),
+    cl::desc("D++: C++ compiler used by --dpp-mixed (default: $DPP_CXX, then "
+             "clang++, then g++)"));
+
 cl::opt<bool> fNoModuleInfoLocalClasses(
     "fno-moduleinfo-localclasses", cl::ZeroOrMore,
     cl::desc("Disable population of `localClasses` in ModuleInfos. Allows "

@@ -117,6 +117,9 @@ extern cl::opt<std::string> dppLockfile;
 extern cl::opt<bool, true> dppDppi;
 extern cl::opt<bool, true> dppCheckTrusted;
 extern cl::opt<bool, true> Wnarrowing;
+extern cl::opt<bool> dppMixed;
+extern cl::opt<std::string> dppMixedCC;
+extern cl::opt<std::string> dppMixedCXX;
 extern cl::opt<bool> fNoModuleInfoLocalClasses;
 extern cl::opt<bool> fSplitStack;
 
