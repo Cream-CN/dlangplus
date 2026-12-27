@@ -1392,6 +1392,20 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
      *   If the attribute is builtin, the return value will be non-zero.
      *   Otherwise, 0 is returned, and `pudas` will be appended to.
      */
+    private bool dppTrustedAuditExemptModule() const
+    {
+        if (!mod || !mod.md || !mod.md.id)
+            return false;
+        const(char)* name = mod.md.toChars();
+        static immutable string[] prefixes = ["std.", "core.", "rt.", "ldc.", "etc."];
+        foreach (prefix; prefixes)
+        {
+            if (strncmp(name, prefix.ptr, prefix.length) == 0)
+                return true;
+        }
+        return strcmp(name, "object") == 0;
+    }
+
     private STC parseAttribute(ref AST.Expressions* udas)
     {
         nextToken();
@@ -1458,23 +1472,29 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                     return STC.usegc;
                 }
 
-                // D++: `@trusted("reason")`. The reason is accepted here and
-                // reserved for metadata / diagnostics in later passes.
-                if (stc == STC.trusted && peekNext() == TOK.leftParenthesis)
+                // D++: `@trusted("reason")`. The reason is validated here;
+                // `-check-trusted` also audits that every `@trusted` carries
+                // a non-empty invariant description.
+                if (stc == STC.trusted)
                 {
-                    nextToken(); // (
-                    nextToken(); // string literal
-                    if (token.value != TOK.string_)
+                    if (peekNext() == TOK.leftParenthesis)
                     {
-                        error("expected a string literal as the `@trusted` reason");
+                        nextToken(); // (
+                        nextToken(); // string literal
+                        if (token.value != TOK.string_)
+                        {
+                            error("expected a string literal as the `@trusted` reason");
+                            return stc;
+                        }
+                        if (token.ustring[0] == '\0')
+                            error("`@trusted` reason must not be empty");
+                        nextToken(); // )
+                        if (token.value != TOK.rightParenthesis)
+                            error("expected `)` after `@trusted` reason");
                         return stc;
                     }
-                    if (token.ustring[0] == '\0')
-                        error("`@trusted` reason must not be empty");
-                    nextToken(); // )
-                    if (token.value != TOK.rightParenthesis)
-                        error("expected `)` after `@trusted` reason");
-                    return stc;
+                    if (global.params.dppCheckTrusted && !dppTrustedAuditExemptModule())
+                        error(token.loc, "`@trusted` requires a non-empty invariant reason with `-check-trusted`; write `@trusted(\"reason\")`");
                 }
                 return stc;
             }
