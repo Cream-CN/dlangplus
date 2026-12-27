@@ -128,6 +128,15 @@ printf '\n[dependencies]\nfoo = ">=not-a-version"\n' >> bad_req/dpp.toml
 check_fail invalid_dependency_requirement 'dependency `foo`' \
     "$LDC" --dpp-manifest=bad_req/dpp.toml --dpp-manifest-only
 
+# 8/9. Compiler option compatibility with capability tags.
+mkdir -p needs_exc needs_rtti
+write_manifest needs_exc/dpp.toml exc 1.0.0 '["needs-exceptions"]'
+write_manifest needs_rtti/dpp.toml rtti 1.0.0 '["needs-rtti"]'
+check_fail needs_exceptions_with_off 'declares `needs-exceptions`, but exceptions are disabled' \
+    "$LDC" -exceptions=off --dpp-manifest=needs_exc/dpp.toml --dpp-manifest-only
+check_fail needs_rtti_with_disabled 'declares `needs-rtti`, but RTTI is disabled' \
+    "$LDC" -fno-rtti --dpp-manifest=needs_rtti/dpp.toml --dpp-manifest-only
+
 
 echo "D++ library management tests: $count passed"
 exit "$fail"
