@@ -959,6 +959,86 @@ struct GraphValidator
         stack.pop_back();
     }
 
+    bool validateLockfile(const std::string &explicitLock)
+    {
+        std::string lockPath = explicitLock;
+        if (lockPath.empty())
+        {
+            std::string candidate = loaded.empty() ? std::string() : "";
+            // Auto-detect sibling dpp.lock of the root manifest.
+            lockPath = rootDir;
+            if (!lockPath.empty() && lockPath.back() != '/')
+                lockPath += '/';
+            lockPath += "dpp.lock";
+            if (!llvm::sys::fs::exists(lockPath))
+                return true;
+        }
+        else if (!llvm::sys::fs::exists(lockPath))
+        {
+            errors.push_back("lockfile `" + lockPath + "` does not exist");
+            return false;
+        }
+
+        std::map<std::string, LockEntry> entries;
+        if (!parseLockfileImpl(lockPath, entries, errors))
+            return false;
+
+        for (const auto &entry : entries)
+        {
+            auto reqIt = requirements.find(entry.first);
+            if (reqIt == requirements.end())
+            {
+                errors.push_back(lockPath + ":" +
+                                 std::to_string(entry.second.line) +
+                                 ": lockfile contains unknown dependency `" +
+                                 entry.first + "`");
+                continue;
+            }
+            SemVer lockedVer;
+            std::string verr;
+            if (!parseSemVer(entry.second.version, lockedVer, verr))
+                continue;
+            for (const auto &reqItem : reqIt->second)
+            {
+                std::vector<ReqPart> req;
+                std::string err;
+                if (parseRequirement(reqItem.first, req, err) &&
+                    !versionSatisfies(lockedVer, req))
+                {
+                    errors.push_back(lockPath + ":" +
+                                     std::to_string(entry.second.line) +
+                                     ": locked version `" + entry.second.version +
+                                     "` of `" + entry.first +
+                                     "` does not satisfy requirement `" +
+                                     reqItem.first + "`");
+                }
+            }
+        }
+
+        for (const auto &req : requirements)
+        {
+            if (!entries.count(req.first))
+            {
+                errors.push_back(lockPath + ": missing dependency `" + req.first + "`");
+                continue;
+            }
+            // If the dependency is vendored, lock must pin the vendored version.
+            for (const auto &loadedPkg : loaded)
+            {
+                const auto &m = loadedPkg.second;
+                if (m.name == req.first &&
+                    entries[req.first].version != m.version)
+                {
+                    errors.push_back(lockPath + ": entry for `" + req.first +
+                                     "` pins `" + entries[req.first].version +
+                                     "`, but vendored manifest has version `" +
+                                     m.version + "`");
+                }
+            }
+        }
+        return errors.empty();
+    }
+
     std::string rootDir;
 };
 
