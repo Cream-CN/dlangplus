@@ -1333,6 +1333,133 @@ static std::string findDppMixedCompiler(bool isCpp) {
   fatal();
 }
 
+static void compileDppMixedSources(Strings &files) {
+  if (!opts::dppMixed || dppMixedSources.empty())
+    return;
+
+  const auto &triple = *global.params.targetTriple;
+  if (triple.isWindowsMSVCEnvironment()) {
+    error(Loc(), "--dpp-mixed currently requires a GCC/Clang-style toolchain; "
+                 "MSVC targets are not supported yet");
+    fatal();
+  }
+
+  auto ec = llvm::sys::fs::createUniqueDirectory("mixed-obj-ldc",
+                                                  dppMixedObjectsDir);
+  if (ec) {
+    error(Loc(),
+          "failed to create temporary directory for mixed C/C++ objects: %s\n%s",
+          dppMixedObjectsDir.c_str(), ec.message().c_str());
+    fatal();
+  }
+
+  const char *optFlag = "-O0";
+  switch (codeGenOptLevel()) {
+  case llvm::CodeGenOptLevel::None:
+    optFlag = "-O0";
+    break;
+  case llvm::CodeGenOptLevel::Less:
+    optFlag = "-O1";
+    break;
+  case llvm::CodeGenOptLevel::Default:
+    optFlag = "-O2";
+    break;
+  case llvm::CodeGenOptLevel::Aggressive:
+    optFlag = "-O3";
+    break;
+  }
+
+  bool needsCxxRuntime = false;
+  bool useLibCxx = false;
+  for (const auto &ccFlag : opts::ccSwitches) {
+    if (llvm::StringRef(ccFlag).contains("libc++"))
+      useLibCxx = true;
+  }
+
+  for (size_t i = 0; i < dppMixedSources.size(); ++i) {
+    const auto &src = dppMixedSources[i];
+    const std::string compiler = findDppMixedCompiler(src.isCpp);
+    const bool isClang =
+        llvm::sys::path::filename(compiler).contains("clang");
+
+    llvm::SmallString<128> objPath(dppMixedObjectsDir);
+    llvm::sys::path::append(objPath,
+                            "mixed_" + std::to_string(i) +
+                                (triple.isOSWindows() ? ".obj" : ".o"));
+
+    std::vector<std::string> args;
+    args.push_back("-c");
+    args.push_back(src.path);
+    args.push_back("-o");
+    args.push_back(objPath.str().str());
+
+    if (opts::m32bits)
+      args.push_back("-m32");
+    else if (opts::m64bits)
+      args.push_back("-m64");
+    if (isClang && !opts::mTargetTriple.empty())
+      args.push_back("--target=" + opts::mTargetTriple);
+
+    for (size_t i = 0; i < global.params.imppath.length; ++i) {
+      const char *dir = global.params.imppath[i].path;
+      if (dir && *dir)
+        args.push_back(std::string("-I") + dir);
+    }
+
+    if (src.isCpp) {
+      bool hasStd = false;
+      for (const auto &ccFlag : opts::ccSwitches) {
+        if (llvm::StringRef(ccFlag).starts_with("-std="))
+          hasStd = true;
+      }
+      if (!hasStd)
+        args.push_back("-std=c++17");
+      needsCxxRuntime = true;
+    }
+
+    args.push_back(optFlag);
+    if (global.params.symdebug)
+      args.push_back("-g");
+    if (!triple.isOSWindows())
+      args.push_back("-fPIC");
+
+    for (const auto &ccFlag : opts::ccSwitches) {
+      const llvm::StringRef flag(ccFlag);
+      // Linker-only switches belong on the final link command, not on -c.
+      if (flag.starts_with("-l") || flag.starts_with("-L") ||
+          flag.starts_with("-Wl,") || flag.starts_with("-shared") ||
+          flag.starts_with("-static"))
+        continue;
+      args.push_back(ccFlag);
+    }
+
+    if (global.params.v.verbose)
+      message("mixed     compiling `%s`", src.path.c_str());
+
+    const int status = executeToolAndWait(Loc(), compiler, args,
+                                          global.params.v.verbose);
+    if (status != 0)
+      fatal();
+
+    // createModule() treats trailing .o/.obj positional inputs as object files
+    // and wires them into the linker command.
+    files.push(opts::dupPathString(objPath.c_str()).ptr);
+  }
+
+  if (needsCxxRuntime && !triple.isOSWindows()) {
+    const char *runtimeLib = useLibCxx ? "-lc++" : "-lstdc++";
+    bool alreadyLinked = false;
+    for (const char *sw : global.params.linkswitches) {
+      if (sw && strcmp(sw, runtimeLib) == 0) {
+        alreadyLinked = true;
+        break;
+      }
+    }
+    if (!alreadyLinked)
+      global.params.linkswitches.push(mem.xstrdup(runtimeLib));
+  }
+}
+
 int cppmain() {
   exe_path::initialize(allArguments[0]);
 
