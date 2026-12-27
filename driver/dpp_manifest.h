@@ -35,8 +35,12 @@ struct ManifestOptions
     bool exceptionsEnabled = true;
     bool rttiEnabled = true;
     // Empty means auto-detect `dpp.lock` next to the manifest; non-empty
-    // requires that exact lockfile to exist.
+    // requires that exact lockfile to exist (or names the output when
+    // `writeLockfile` is true).
     std::string lockfilePath;
+    // Generate/update the lockfile from the validated vendored dependency
+    // manifests instead of only validating an existing lockfile.
+    bool writeLockfile = false;
 };
 
 // Parse and validate a single `dpp.toml` (schema, semver requirements,
