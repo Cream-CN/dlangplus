@@ -660,6 +660,10 @@ cl::opt<bool> dppLockWrite(
     "dpp-lock-write", cl::ZeroOrMore,
     cl::desc("D++: generate/update the package lockfile from vendored "
              "dependency manifests"));
+cl::opt<std::string> dppMetadata(
+    "dpp-metadata", cl::ZeroOrMore, cl::value_desc("path"),
+    cl::desc("D++: write structured @trusted/@reason/@doc metadata as JSON "
+             "to <path>"));
 cl::opt<bool, true> dppDppi(
     "dppi", cl::ZeroOrMore,
     cl::desc("D++: generate declaration-only .dppi interface files"),

@@ -322,6 +322,7 @@ extern (C++) struct Param
     bool dppDppi;                 /// `--dppi`: emit `.dppi` interface files
     bool dppCheckTrusted;         /// `-check-trusted`: require @trusted("reason")
     bool dppWarnNarrowing;        /// `-Wnarrowing`: warn instead of rejecting numeric narrowing
+    const(char)* dppMetadataPath; /// `--dpp-metadata=<path>`: write structured metadata JSON
 
 version (IN_LLVM)
 {

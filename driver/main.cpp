@@ -1497,6 +1497,9 @@ int cppmain() {
   Strings files;
   parseCommandLine(files);
 
+  if (!opts::dppMetadata.empty())
+    global.params.dppMetadataPath = opts::dppMetadata.c_str();
+
   if (allArguments.size() == 1) {
     cl::PrintHelpMessage(/*Hidden=*/false, /*Categorized=*/true);
     exit(EXIT_FAILURE);

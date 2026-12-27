@@ -115,6 +115,7 @@ extern cl::opt<std::string> dppManifest;
 extern cl::opt<bool> dppManifestOnly;
 extern cl::opt<std::string> dppLockfile;
 extern cl::opt<bool> dppLockWrite;
+extern cl::opt<std::string> dppMetadata;
 extern cl::opt<bool, true> dppDppi;
 extern cl::opt<bool, true> dppCheckTrusted;
 extern cl::opt<bool, true> Wnarrowing;

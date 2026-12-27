@@ -40,7 +40,7 @@ import dmd.dtemplate;
 import dmd.dtoh;
 // IN_LLVM import dmd.glue : generateCodeAndWrite, ObjcGlue_initialize;
 import dmd.dmodule;
-import dmd.dppmodules : dppCheckImportCycles;
+import dmd.dppmodules : dppCheckImportCycles, dppWriteMetadata;
 // IN_LLVM import dmd.dmsc : backend_init, backend_term;
 import dmd.doc;
 import dmd.dsymbol;
@@ -1047,6 +1047,12 @@ else
         }
         else
             printf("%.*s", cast(int) data.length, data.ptr);
+    }
+
+    if (!global.errors && params.dppMetadataPath)
+    {
+        if (!dppWriteMetadata(params.dppMetadataPath))
+            return EXIT_FAILURE;
     }
 
     if (global.warnings)

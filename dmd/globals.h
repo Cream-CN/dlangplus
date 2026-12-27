@@ -334,6 +334,7 @@ struct Param
     d_bool dppDppi;                 // --dppi: emit .dppi interface files
     d_bool dppCheckTrusted;         // -check-trusted: require @trusted("reason")
     d_bool dppWarnNarrowing;        // -Wnarrowing: warn instead of rejecting numeric narrowing
+    const char* dppMetadataPath;    // --dpp-metadata=<path>: write structured metadata JSON
 
 #if IN_LLVM
     // stuff which was extracted upstream into `driverParams` global:

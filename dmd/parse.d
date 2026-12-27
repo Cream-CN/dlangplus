@@ -17,6 +17,7 @@ import core.stdc.stdio;
 import core.stdc.string;
 
 import dmd.astenums;
+import dmd.dppmodules : dppRecordTrusted, dppRecordTemplate;
 import dmd.errorsink;
 import dmd.globals : global;
 import dmd.id;
@@ -1408,6 +1409,33 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         return strcmp(name, "object") == 0;
     }
 
+    private static string dppCStringToString(const(char)* p)
+    {
+        if (!p)
+            return null;
+        return p[0 .. strlen(p)].idup;
+    }
+
+    private string dppCurrentModuleName()
+    {
+        if (md && md.id)
+            return dppCStringToString(md.toChars());
+        if (mod)
+            return dppCStringToString(mod.toChars());
+        return null;
+    }
+
+    private string dppCurrentFileName()
+    {
+        return mod ? mod.srcfile.toString().idup : null;
+    }
+
+    private void dppCaptureTemplate(AST.TemplateDeclaration td, Loc loc)
+    {
+        dppRecordTemplate(dppCurrentModuleName(), dppCurrentFileName(), loc,
+            td.ident ? td.ident.toChars() : null, td.dppReason, td.dppDoc);
+    }
+
     private STC parseAttribute(ref AST.Expressions* udas)
     {
         nextToken();
@@ -1481,6 +1509,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 {
                     if (peekNext() == TOK.leftParenthesis)
                     {
+                        const trustedLoc = token.loc;
                         nextToken(); // (
                         nextToken(); // string literal
                         if (token.value != TOK.string_)
@@ -1488,11 +1517,14 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                             error("expected a string literal as the `@trusted` reason");
                             return stc;
                         }
+                        string trustedReason = token.ustring[0 .. token.len].idup;
                         if (token.ustring[0] == '\0')
                             error("`@trusted` reason must not be empty");
                         nextToken(); // )
                         if (token.value != TOK.rightParenthesis)
                             error("expected `)` after `@trusted` reason");
+                        dppRecordTrusted(dppCurrentModuleName(), dppCurrentFileName(),
+                            trustedLoc, trustedReason);
                         return stc;
                     }
                     if (global.params.dppCheckTrusted && !dppTrustedAuditExemptModule())
@@ -1851,6 +1883,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         tempdecl = new AST.TemplateDeclaration(loc, id, tpl, constraint, decldefs, ismixin);
         tempdecl.dppReason = dppReason;
         tempdecl.dppDoc = dppDoc;
+        dppCaptureTemplate(tempdecl, loc);
         return tempdecl;
     }
 
@@ -2800,6 +2833,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             auto tempdecl = new AST.TemplateDeclaration(loc, f.ident, tpl, constraint, decldefs);
             tempdecl.dppReason = dppReason;
             tempdecl.dppDoc = dppDoc;
+            dppCaptureTemplate(tempdecl, loc);
             s = tempdecl;
         }
 
@@ -3699,6 +3733,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             auto tempdecl = new AST.TemplateDeclaration(loc, id, tpl, constraint, decldefs);
             tempdecl.dppReason = dppReason;
             tempdecl.dppDoc = dppDoc;
+            dppCaptureTemplate(tempdecl, loc);
             return tempdecl;
         }
         return a;
@@ -5067,6 +5102,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                     auto tempdecl = new AST.TemplateDeclaration(loc, tplIdent, tpl, constraint, decldefs);
                     tempdecl.dppReason = dppReason;
                     tempdecl.dppDoc = dppDoc;
+                    dppCaptureTemplate(tempdecl, loc);
                     s = tempdecl;
 
                     STC stc2 = STC.none;
