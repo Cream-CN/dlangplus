@@ -247,5 +247,13 @@ else
     fail=1
 fi
 
+# 23. --dpp-lock-write fails cleanly for a non-vendored dependency.
+mkdir -p no_vendor
+write_manifest no_vendor/dpp.toml novendor 1.0.0 '[]'
+printf '\n[dependencies]\nghost = "^1.0.0"\n' >> no_vendor/dpp.toml
+check_fail lockfile_write_missing_vendor 'dependency `ghost` is not vendored' \
+    "$LDC" --dpp-manifest=no_vendor/dpp.toml --dpp-manifest-only --dpp-lock-write
+count=$((count + 1))
+
 echo "D++ library management tests: $count passed"
 exit "$fail"
