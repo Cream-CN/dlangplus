@@ -437,4 +437,135 @@ static bool parseUintPart(const std::string &part, uint64_t &out)
 }
 
 } // namespace
+
+struct SemVer
+{
+    uint64_t major = 0;
+    uint64_t minor = 0;
+    uint64_t patch = 0;
+    std::string prerelease;
+
+    bool operator==(const SemVer &other) const
+    {
+        return major == other.major && minor == other.minor &&
+               patch == other.patch && prerelease == other.prerelease;
+    }
+};
+
+static bool parseSemVer(const std::string &input, SemVer &out, std::string &err)
+{
+    std::string s = trim(input);
+    std::string build;
+    size_t plus = s.find('+');
+    if (plus != std::string::npos)
+    {
+        build = s.substr(plus + 1);
+        s = s.substr(0, plus);
+        if (build.empty())
+        {
+            err = "empty build metadata";
+            return false;
+        }
+        for (auto part : splitChar(build, '.'))
+        {
+            if (part.empty())
+            {
+                err = "empty build metadata component";
+                return false;
+            }
+            for (char c : part)
+                if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '-'))
+                {
+                    err = "invalid build metadata `" + build + "`";
+                    return false;
+                }
+        }
+    }
+
+    std::string pre;
+    size_t dash = s.find('-');
+    if (dash != std::string::npos)
+    {
+        pre = s.substr(dash + 1);
+        s = s.substr(0, dash);
+        if (pre.empty())
+        {
+            err = "empty pre-release identifier";
+            return false;
+        }
+        for (auto part : splitChar(pre, '.'))
+        {
+            if (part.empty())
+            {
+                err = "empty pre-release identifier";
+                return false;
+            }
+            for (char c : part)
+                if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '-'))
+                {
+                    err = "invalid pre-release identifier `" + pre + "`";
+                    return false;
+                }
+        }
+    }
+
+    auto parts = splitChar(s, '.');
+    if (parts.size() != 3 || !parseUintPart(parts[0], out.major) ||
+        !parseUintPart(parts[1], out.minor) || !parseUintPart(parts[2], out.patch))
+    {
+        err = "expected semantic version `MAJOR.MINOR.PATCH`";
+        return false;
+    }
+    out.prerelease = pre;
+    return true;
+}
+
+static int comparePrerelease(const std::string &a, const std::string &b)
+{
+    if (a == b)
+        return 0;
+    if (a.empty())
+        return 1; // release > pre-release
+    if (b.empty())
+        return -1;
+    auto pa = splitChar(a, '.');
+    auto pb = splitChar(b, '.');
+    size_t n = std::min(pa.size(), pb.size());
+    for (size_t i = 0; i < n; ++i)
+    {
+        bool na = !pa[i].empty();
+        bool nb = !pb[i].empty();
+        for (char c : pa[i])
+            na = na && std::isdigit(static_cast<unsigned char>(c));
+        for (char c : pb[i])
+            nb = nb && std::isdigit(static_cast<unsigned char>(c));
+        if (na && nb)
+        {
+            uint64_t va = 0, vb = 0;
+            parseUintPart(pa[i], va);
+            parseUintPart(pb[i], vb);
+            if (va != vb)
+                return va < vb ? -1 : 1;
+        }
+        else if (na != nb)
+            return na ? -1 : 1;
+        else if (pa[i] != pb[i])
+            return pa[i] < pb[i] ? -1 : 1;
+    }
+    if (pa.size() != pb.size())
+        return pa.size() < pb.size() ? -1 : 1;
+    return 0;
+}
+
+static int compareSemVer(const SemVer &a, const SemVer &b)
+{
+    if (a.major != b.major)
+        return a.major < b.major ? -1 : 1;
+    if (a.minor != b.minor)
+        return a.minor < b.minor ? -1 : 1;
+    if (a.patch != b.patch)
+        return a.patch < b.patch ? -1 : 1;
+    return comparePrerelease(a.prerelease, b.prerelease);
+}
+
 } // namespace dpp
