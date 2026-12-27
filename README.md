@@ -84,11 +84,16 @@ implements the following subset:
   downgrades them to warnings. `-check-trusted` audits
   `@trusted` declarations in user modules and rejects those without a
   non-empty reason; runtime modules (`object`, `core.*`, `std.*`, `rt.*`,
-  `ldc.*`, `etc.*`) are exempt so druntime/Phobos keep building. Reasons are
-  currently validated/audited at parse time and not yet emitted as structured
-  metadata.
+  `ldc.*`, `etc.*`) are exempt so druntime/Phobos keep building.
+- `--dpp-metadata=<path>` writes structured metadata for every `@trusted`
+  reason and template `@reason`/`@doc` annotation in user modules as JSON
+  (`format: "dpp-metadata-v1"`, with `module`, `file`, `line`, `column`,
+  `kind`, `name`, `reason`, and `doc` fields). Runtime/standard modules
+  (`object`, `core.*`, `std.*`, `rt.*`, `ldc.*`, `etc.*`) are omitted. A
+  failure to open or write the metadata file fails the compilation.
 - Template declarations and function templates accept `@reason("...")` and
-  `@doc("...")` annotations (before or after the template constraint). When a
+  `@doc("...")` annotations (before or after the template constraint, or
+  directly after the parameter list when there is no constraint). When a
   constraint fails, the diagnostic prints the reason and doc text; `-H` keeps
   the annotations in generated headers. Empty or non-string messages and
   duplicate annotations are rejected.
