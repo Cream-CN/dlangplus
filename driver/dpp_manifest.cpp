@@ -675,6 +675,125 @@ static bool versionSatisfies(const SemVer &v, const std::vector<ReqPart> &req)
     return true;
 }
 
+static const char *const knownCapabilities[] = {
+    "no-gc", "needs-usegc", "needs-rtti", "needs-exceptions", "needs-io"
+};
+
+static bool isKnownCapability(const std::string &cap)
+{
+    for (const char *known : knownCapabilities)
+        if (cap == known)
+            return true;
+    return false;
+}
+
+static bool validateParsedManifest(const std::string &path,
+                                   const RawManifest &raw,
+                                   PackageManifest &out,
+                                   std::vector<std::string> &errors)
+{
+    size_t before = errors.size();
+    out = PackageManifest{};
+    out.path = path;
+    out.directory = std::string(llvm::sys::path::parent_path(path));
+
+    auto require = [&](const std::string &key) -> const std::string *
+    {
+        auto it = raw.values.find(key);
+        if (it == raw.values.end())
+        {
+            errors.push_back(path + ": missing required package field `" + key + "`");
+            return nullptr;
+        }
+        return &it->second.first;
+    };
+
+    const std::string *name = require("name");
+    const std::string *version = require("version");
+    const std::string *target = require("target");
+    const std::string *caps = require("capabilities");
+
+    if (name)
+    {
+        if (!isValidPackageName(*name))
+            errors.push_back(path + ": invalid package name `" + *name + "`");
+        out.name = *name;
+    }
+    if (version)
+    {
+        SemVer parsed;
+        std::string err;
+        if (!parseSemVer(*version, parsed, err))
+            errors.push_back(path + ": invalid package version `" + *version + "`: " + err);
+        out.version = *version;
+    }
+    if (target)
+    {
+        if (target->empty())
+            errors.push_back(path + ": `target` must not be empty");
+        out.target = *target;
+    }
+    if (caps)
+    {
+        std::set<std::string> seen;
+        if (!caps->empty())
+        {
+            for (auto &cap : splitChar(*caps, ','))
+            {
+                if (!isKnownCapability(cap))
+                    errors.push_back(path + ": unknown capability `" + cap + "`");
+                if (!seen.insert(cap).second)
+                    errors.push_back(path + ": duplicate capability `" + cap + "`");
+                out.capabilities.push_back(cap);
+            }
+        }
+    }
+
+    if (out.hasNoGC() && out.needsUseGC())
+        errors.push_back(path + ": capabilities `no-gc` and `needs-usegc` are mutually exclusive");
+
+    std::set<std::string> deps;
+    for (const auto &dep : raw.dependencies)
+    {
+        const std::string &depName = dep.first;
+        const std::string &reqStr = dep.second.first;
+        if (!isValidPackageName(depName))
+        {
+            errors.push_back(path + ":" + std::to_string(dep.second.second) +
+                             ": invalid dependency name `" + depName + "`");
+            continue;
+        }
+        if (!deps.insert(depName).second)
+        {
+            errors.push_back(path + ":" + std::to_string(dep.second.second) +
+                             ": duplicate dependency `" + depName + "`");
+            continue;
+        }
+        std::vector<ReqPart> req;
+        std::string err;
+        if (!parseRequirement(reqStr, req, err))
+        {
+            errors.push_back(path + ":" + std::to_string(dep.second.second) +
+                             ": dependency `" + depName + "`: " + err);
+            continue;
+        }
+        out.dependencies.emplace_back(depName, reqStr);
+    }
+    return errors.size() == before;
+}
+
+static void validateCapabilityAgainstOptions(const PackageManifest &m,
+                                             const ManifestOptions &options,
+                                             std::vector<std::string> &errors)
+{
+    if (m.needsExceptions() && !options.exceptionsEnabled)
+        errors.push_back(m.path + ": package `" + m.name +
+                         "` declares `needs-exceptions`, but exceptions are disabled");
+    if (m.needsRTTI() && !options.rttiEnabled)
+        errors.push_back(m.path + ": package `" + m.name +
+                         "` declares `needs-rtti`, but RTTI is disabled");
+}
+
 } // namespace
 
 } // namespace dpp
