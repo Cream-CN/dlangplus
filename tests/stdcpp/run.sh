@@ -31,5 +31,8 @@ run_case() {
     fi
 }
 
+run_case BIGINT4DPP "$ROOT/tests/stdcpp/bigint4dpp.d" \
+    "$ROOT/runtime/phobos/std/bigint4dpp.d"
+
 echo "$count test suites"
 exit "$fail"
