@@ -111,6 +111,9 @@ extern cl::opt<bool, true> dppLegacyD;
 extern cl::opt<bool, true> dppTransition;
 extern cl::opt<bool, true> warnRedundantUseGC;
 extern cl::opt<bool, true> WdeprecatedNoGC;
+extern cl::opt<std::string> dppManifest;
+extern cl::opt<bool> dppManifestOnly;
+extern cl::opt<std::string> dppLockfile;
 extern cl::opt<bool> fNoModuleInfoLocalClasses;
 extern cl::opt<bool> fSplitStack;
 
