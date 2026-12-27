@@ -7,21 +7,6 @@ TMP=${TMPDIR:-/tmp}/dlangplus-stdcpp-tests-$$
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP"
 
-if [ -z "${CXX:-}" ]; then
-    if command -v clang++ >/dev/null 2>&1; then
-        CXX=clang++
-    else
-        CXX=g++
-    fi
-fi
-if [ -z "${CC:-}" ]; then
-    if command -v clang >/dev/null 2>&1; then
-        CC=clang
-    else
-        CC=gcc
-    fi
-fi
-
 fail=0
 count=0
 
