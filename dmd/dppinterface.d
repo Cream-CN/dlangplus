@@ -29,6 +29,18 @@ private void validateSymbol(Dsymbol s)
 {
     if (!s)
         return;
+
+    if (s.isUnitTestDeclaration())
+    {
+        error(s.loc, "`unittest` is not allowed in a .dppi interface file");
+        return;
+    }
+    if (s.isStaticCtorDeclaration() || s.isStaticDtorDeclaration() ||
+        s.isSharedStaticCtorDeclaration() || s.isSharedStaticDtorDeclaration())
+    {
+        error(s.loc, "static constructors/destructors are not allowed in a .dppi interface file");
+        return;
+    }
 }
 
 extern (D) void dppValidateInterface(Module m)
