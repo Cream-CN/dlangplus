@@ -266,6 +266,17 @@ void testCommonInterfaces() {
     expect(((x + 1) ^^ 2).diff(x).toString(), "2*x + 2", "method diff");
     expect((1 / (1 + x)).integrate(x).toString(), "log(x + 1)", "method integrate");
 
+    expect(evalf(sin(1), 20), "0.84147098480789650665", "evalf sin(1)");
+    expect(evalf(exp(1), 20), "2.7182818284590452354", "evalf exp(1)");
+    expect(evalf(log(2), 20), "0.69314718055994530942", "evalf log(2)");
+    expect(evalf(atan(1), 20), "0.78539816339744830962", "evalf atan(1)");
+    expect(evalf(0, 5), "0.0000", "evalf zero");
+    expect(evalf(12345, 3), "12345", "evalf integer");
+    expect(evalf(sqrt(2), 50),
+           "1.4142135623730950488016887242096980785696718753769",
+           "evalf sqrt2 50 digits");
+}
+
 void main() {
     testConstructorsAndPrinting();
     testExpandFactorSimplify();
