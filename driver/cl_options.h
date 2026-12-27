@@ -115,6 +115,8 @@ extern cl::opt<std::string> dppManifest;
 extern cl::opt<bool> dppManifestOnly;
 extern cl::opt<std::string> dppLockfile;
 extern cl::opt<bool, true> dppDppi;
+extern cl::opt<bool, true> dppCheckTrusted;
+extern cl::opt<bool, true> Wnarrowing;
 extern cl::opt<bool> fNoModuleInfoLocalClasses;
 extern cl::opt<bool> fSplitStack;
 

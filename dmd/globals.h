@@ -332,6 +332,8 @@ struct Param
     d_bool dppPackageNoGC;          // manifest declares no-gc
     d_bool dppPackageNeedsUseGC;    // manifest declares needs-usegc
     d_bool dppDppi;                 // --dppi: emit .dppi interface files
+    d_bool dppCheckTrusted;         // -check-trusted: require @trusted("reason")
+    d_bool dppWarnNarrowing;        // -Wnarrowing: warn instead of rejecting numeric narrowing
 
 #if IN_LLVM
     // stuff which was extracted upstream into `driverParams` global:

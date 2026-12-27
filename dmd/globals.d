@@ -320,6 +320,8 @@ extern (C++) struct Param
     bool dppPackageNoGC;          /// current manifest declares `no-gc`
     bool dppPackageNeedsUseGC;    /// current manifest declares `needs-usegc`
     bool dppDppi;                 /// `--dppi`: emit `.dppi` interface files
+    bool dppCheckTrusted;         /// `-check-trusted`: require @trusted("reason")
+    bool dppWarnNarrowing;        /// `-Wnarrowing`: warn instead of rejecting numeric narrowing
 
 version (IN_LLVM)
 {

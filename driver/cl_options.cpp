@@ -661,6 +661,16 @@ cl::opt<bool, true> dppDppi(
     cl::desc("D++: generate declaration-only .dppi interface files"),
     cl::location(global.params.dppDppi));
 
+cl::opt<bool, true> dppCheckTrusted(
+    "check-trusted", cl::ZeroOrMore,
+    cl::desc("D++: require @trusted declarations to carry a non-empty reason"),
+    cl::location(global.params.dppCheckTrusted));
+
+cl::opt<bool, true> Wnarrowing(
+    "Wnarrowing", cl::ZeroOrMore,
+    cl::desc("D++: warn instead of rejecting implicit numeric narrowing conversions"),
+    cl::location(global.params.dppWarnNarrowing));
+
 cl::opt<bool> fNoModuleInfoLocalClasses(
     "fno-moduleinfo-localclasses", cl::ZeroOrMore,
     cl::desc("Disable population of `localClasses` in ModuleInfos. Allows "

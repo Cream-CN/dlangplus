@@ -362,7 +362,7 @@ void parseCommandLine(Strings &sourceFiles) {
   // D++ diagnostic switches must be visible even without -wi/-w. If the user
   // already requested warnings-as-errors, preserve that stricter setting.
   if ((global.params.dppTransition || global.params.dppWarnRedundantUseGC ||
-       global.params.dppWarnDeprecatedNoGC) &&
+       global.params.dppWarnDeprecatedNoGC || global.params.dppWarnNarrowing) &&
       global.params.useWarnings == DIAGNOSTICoff)
     global.params.useWarnings = DIAGNOSTICinform;
 
