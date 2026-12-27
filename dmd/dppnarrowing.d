@@ -42,3 +42,53 @@ private extern (D) bool dppNarrowingExemptModule(FuncDeclaration f)
     }
     return strcmp(name, "object") == 0;
 }
+
+/**
+ * Returns true when converting `from` to `to` can lose integer range,
+ * floating-point precision, or a fractional part.
+ */
+private extern (D) bool isNarrowing(Type fromRaw, Type toRaw)
+{
+    if (!fromRaw || !toRaw)
+        return false;
+    auto from = fromRaw.toBasetype();
+    auto to = toRaw.toBasetype();
+    if (!from.isTypeBasic() || !to.isTypeBasic())
+        return false;
+
+    const fromInt = from.isIntegral();
+    const toInt = to.isIntegral();
+    const fromFloat = from.isFloating();
+    const toFloat = to.isFloating();
+    if (!(fromInt || fromFloat) || !(toInt || toFloat))
+        return false;
+
+    if (fromInt && toInt)
+    {
+        auto src = intRangeFromType(from);
+        auto dst = intRangeFromType(to);
+        return !dst.contains(src);
+    }
+    if (fromFloat && toFloat)
+        return from.size() > to.size();
+    if (fromInt && toFloat)
+    {
+        size_t mantissa;
+        switch (to.ty)
+        {
+            case Tfloat32: mantissa = 24; break;
+            case Tfloat64: mantissa = 53; break;
+            default: mantissa = 64; break;
+        }
+        if (to.size() <= 4)
+            mantissa = 24;
+        else if (to.size() == 8)
+            mantissa = 53;
+        const bits = cast(size_t) from.size() * 8;
+        const magnitudeBits = from.isUnsigned() ? bits : bits - 1;
+        return magnitudeBits > mantissa;
+    }
+    if (fromFloat && toInt)
+        return true;
+    return false;
+}
