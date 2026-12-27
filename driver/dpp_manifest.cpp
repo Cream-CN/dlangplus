@@ -992,6 +992,19 @@ struct GraphValidator
         return errors.empty();
     }
 
+    std::string lockfileWritePath(const std::string &explicitLock) const
+    {
+        std::string lockPath = explicitLock;
+        if (lockPath.empty())
+        {
+            lockPath = rootDir;
+            if (!lockPath.empty() && lockPath.back() != '/')
+                lockPath += '/';
+            lockPath += "dpp.lock";
+        }
+        return lockPath;
+    }
+
     bool validateLockfile(const std::string &explicitLock)
     {
         std::string lockPath = explicitLock;
