@@ -26,6 +26,7 @@ void main()
 
     require(good.isOk && !good.isErr && good.hasValue, "good predicates");
     require(bad.isErr && !bad.isOk && !bad.hasValue, "bad predicates");
+    require(good.unwrap() == 20, "unwrap");
 
     auto successValue = IntResult.success(7);
     require(successValue.expect("must hold a value") == 7, "expect");
@@ -36,4 +37,12 @@ void main()
     require(good.unwrapOr(7) == 20, "unwrapOr ok");
     require(bad.unwrapOrElse((string e) => cast(int) e.length) == 4, "unwrapOrElse");
     require(good.unwrapOrElse((string e) => -1) == 20, "unwrapOrElse ok");
+
+    auto mapped = good.map((int x) => x + 1);
+    require(mapped.isOk && mapped.unwrap() == 21, "map ok");
+    require(bad.map((int x) => x + 1).isErr, "map err");
+
+    auto mappedErr = bad.mapErr((string e) => cast(int) e.length);
+    require(mappedErr.isErr && mappedErr.unwrapErr() == 4, "mapErr err");
+    require(good.mapErr((string e) => cast(int) e.length).unwrap() == 20, "mapErr ok");
 }
