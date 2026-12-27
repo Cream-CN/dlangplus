@@ -46,3 +46,15 @@ else
     exit 1
 fi
 
+# A C++ compile error must surface as a non-zero driver exit.
+cat >"$TMP/broken.cpp" <<'CPP'
+int broken( { return 0; }
+CPP
+if "$LDC" $LDC_FLAGS --dpp-mixed "$ROOT/tests/mixed/mixed_main.d" "$TMP/broken.cpp" \
+        -of="$TMP/broken_app" >"$TMP/broken.log" 2>&1; then
+    echo "FAIL MIXED_ERROR (expected failure)"
+    cat "$TMP/broken.log"
+    exit 1
+else
+    echo "PASS MIXED_ERROR"
+fi
