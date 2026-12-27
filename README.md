@@ -201,6 +201,42 @@ the local Phobos runtime has not been rebuilt:
 LDC=/path/to/host/ldc2 tests/stdcpp/run.sh
 ```
 
+Sympy4dpp symbolic algebra
+--------------------------
+
+`std.sympy4dpp` adds a SymPy-style symbolic algebra library to the extra
+standard libraries. Unlike the D-only libraries above, its engine is written
+in C++17 under `runtime/phobos/etc/sympy4dpp` (using Boost.Multiprecision for
+arbitrary-precision integers, rationals and 100-digit floating point), exposes
+a C ABI in `sympy4dpp_c.h`, and is bound to D++ by `std.sympy4dpp`. The
+runtime CMake build creates and installs a `libsympy4dpp` static library
+(`sympy4dpp` target) when a C++17 compiler and Boost.Multiprecision headers
+are available; the D module links it automatically with
+`pragma(lib, "sympy4dpp")`.
+
+Implemented subset:
+
+- Exact canonical expressions for integers, rationals, symbols, `pi`, `E`,
+  `I`, powers, products, sums and `sin`/`cos`/`tan`/`exp`/`log`/`sqrt` (plus
+  unknown function calls); parsing supports implicit multiplication, `^`/`**`
+  and exact decimal-to-rational conversion.
+- `expand`, `factor` (common factors, difference of squares, univariate
+  rational-root factorization and quadratic factors), `simplify`, `cancel`,
+  `subs`, `diff` (higher orders), `integrate` (indefinite subset: polynomials,
+  linear powers, elementary functions, `1/(1+x^2)`, half-angle sine/cosine
+  squares; unsupported forms remain `Integral(...)`), `solve` (linear,
+  quadratic and factorable higher-degree polynomials), and `evalf` with 100
+  decimal digits of working precision.
+- Automatic simplification of powers and roots (`sqrt(8) = 2*sqrt(2)`,
+  `sqrt(-4) = 2*I`), rational-function cancellation and simple trigonometric
+  identities (`sin(x)**2 + cos(x)**2 = 1`, special values of `sin`/`cos`/`tan`
+  at rational multiples of `pi`).
+
+Current limitations: no assumptions system, `limit`, `series`, definite
+integrals, general multivariate factorization or the complete SymPy API.
+Unsupported operations either remain unevaluated (integrals) or raise a
+`SympyException` (for example non-polynomial `solve`).
+
 Not implemented yet: interprocedural detection of GC inside library functions
 (such as `std.array.array` or GC-backed `to!string`), full ownership / borrow
 lifetime and escape analysis (path-insensitive move state only, no automatic
