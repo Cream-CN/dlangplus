@@ -307,6 +307,11 @@ void parseCommandLine(Strings &sourceFiles) {
       // rewrite the exact bare switch to a separate hidden option.
       if (strcmp(arg, "-transition") == 0 || strcmp(arg, "--transition") == 0)
         filteredArgs.push_back("--dpp-transition");
+      // D++: `-contracts=release` keeps pre/postconditions enabled even when
+      // `-release` is also specified (it is equivalent to `-contracts=on`).
+      else if (strcmp(arg, "-contracts=release") == 0 ||
+               strcmp(arg, "--contracts=release") == 0)
+        filteredArgs.push_back("--enable-contracts=true");
       else
         filteredArgs.push_back(arg);
     }
