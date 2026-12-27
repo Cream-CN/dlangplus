@@ -9,6 +9,8 @@
 
 module dmd.dppshared;
 
+import core.stdc.string : strcmp;
+
 import dmd.astcodegen;
 import dmd.astenums;
 import dmd.declaration;
@@ -59,6 +61,34 @@ private extern (D) bool isSharedMutableVar(VarDeclaration v)
     if (!t.isMutable())
         return false;
     return true;
+}
+
+private extern (D) bool isLockRuntimeCall(CallExp e)
+{
+    FuncDeclaration fd = e.f;
+    if (!fd && e.e1)
+    {
+        if (auto ve = e.e1.isVarExp())
+            fd = ve.var.isFuncDeclaration();
+    }
+    if (!fd || !fd.ident)
+        return false;
+    const(char)* name = fd.ident.toChars();
+    return strcmp(name, "_d_criticalenter2") == 0
+        || strcmp(name, "_d_criticalexit") == 0
+        || strcmp(name, "_d_monitorenter") == 0
+        || strcmp(name, "_d_monitorexit") == 0;
+}
+
+private extern (D) bool isLockExitStatement(Statement s)
+{
+    if (!s)
+        return false;
+    auto es = s.isExpStatement();
+    if (!es || !es.exp)
+        return false;
+    auto ce = es.exp.isCallExp();
+    return ce !is null && isLockRuntimeCall(ce);
 }
 
 private extern (C++) class SharedChecker : SemanticTimeTransitiveVisitor
@@ -144,6 +174,25 @@ private extern (C++) class SharedChecker : SemanticTimeTransitiveVisitor
         --syncDepth;
     }
 
+    override void visit(TryFinallyStatement s)
+    {
+        // `synchronized` statements are lowered by the frontend into a
+        // try/finally around `_d_criticalenter2`/`_d_criticalexit` (or the
+        // monitor equivalents). Treat the try body as holding the lock.
+        if (isLockExitStatement(s.finalbody))
+        {
+            ++syncDepth;
+            if (s._body)
+                s._body.accept(this);
+            --syncDepth;
+            return;
+        }
+        if (s._body)
+            s._body.accept(this);
+        if (s.finalbody)
+            s.finalbody.accept(this);
+    }
+
     override void visit(AssignExp e)
     {
         checkSharedWrite(e.e1, "assign to");
@@ -189,6 +238,8 @@ private extern (C++) class SharedChecker : SemanticTimeTransitiveVisitor
         // Calls whose receiver is the shared value itself (e.g. atomic
         // operations such as `counter.atomicOp`) are allowed; their argument
         // expressions are still checked normally.
+        if (isLockRuntimeCall(e))
+            return;
         if (e.e1)
         {
             ++allowCallee;
