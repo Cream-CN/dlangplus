@@ -153,7 +153,11 @@ public:
 
         const action = msg ? msg : "this operation";
 
-        if (global.params.dppTransition)
+        if (global.params.dppPackageNoGC)
+        {
+            error(loc, "D++ no-GC violation: %s is not allowed in a package declaring the `no-gc` capability", action);
+        }
+        else if (global.params.dppTransition)
         {
             warning(loc, "D++ transition: %s is not allowed in no-GC context and will become an error; add `@usegc` to the enclosing function or block, or use `-legacy-d`", action);
         }
@@ -514,6 +518,8 @@ extern (D) bool dppRequiresNoGC(Scope* sc, FuncDeclaration f)
         return false;
     if (!f)
         return false;
+    if (global.params.dppPackageNoGC)
+        return true;
     if (dppIsUnsafeScope(sc, f))
         return false;
     if (dppHasUseGC(sc, f))
@@ -535,6 +541,12 @@ extern (D) bool dppCallAllowsUseGC(FuncDeclaration callee, Scope* sc, Loc loc)
         return true;
 
     FuncDeclaration caller = sc ? sc.func : null;
+    if (global.params.dppPackageNoGC)
+    {
+        error(loc, "D++ no-GC violation: package declares the `no-gc` capability, so calling `@usegc` %s `%s` is not allowed",
+            callee.kind(), callee.toPrettyChars());
+        return false;
+    }
     if (dppIsUnsafeScope(sc, caller))
         return true;
     if (dppHasUseGC(sc, caller))
@@ -570,7 +582,17 @@ extern (D) void dppCheckRedundantUseGC(FuncDeclaration f)
     if (used)
         dppFunctionsUsingGC.remove(f);
 
-    if (global.params.dppLegacyD || !global.params.dppWarnRedundantUseGC)
+    if (global.params.dppLegacyD)
+        return;
+    if (global.params.dppManifestPresent && f.fbody &&
+        (f.storage_class & STC.usegc))
+    {
+        if (global.params.dppPackageNoGC)
+            error(f.loc, "`@usegc` is not allowed in package declaring the `no-gc` capability");
+        else if (!global.params.dppPackageNeedsUseGC)
+            error(f.loc, "`@usegc` requires the `needs-usegc` capability to be declared in dpp.toml");
+    }
+    if (!global.params.dppWarnRedundantUseGC)
         return;
     if (dppIsUnsafeScope(null, f))
         return;
