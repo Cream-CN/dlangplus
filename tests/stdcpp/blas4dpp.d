@@ -1745,6 +1745,33 @@ void main() {
         cblas_zher2k(CblasColMajor, CblasLower, CblasConjTrans, 3, 2, &al, A.ptr, 2, B.ptr, 2, -0.5, C.ptr, 3);
     checkComplexD("zher2k_cm_LC", C[], [ComplexD(0.055473611103473264, 0.0), ComplexD(-1.4798624204889423, 0.7864449608417816), ComplexD(-0.2697072844126627, 0.09129219556178991), ComplexD(-0.6363881124828035, -0.5286352204672751), ComplexD(0.4497568201001866, 0.0), ComplexD(0.9490628646913485, -0.6291170097008941), ComplexD(-0.8310778033777049, 0.04202710907034479), ComplexD(0.3741989691504515, 0.03140584499922139), ComplexD(0.5846723330043393, 0.0)]);
     }
+    {
+        double[6] A = [0.9144471616983394, -0.640549745919516, 0.8797059049687623, -0.21838986170294383, -0.7935759212107356, -0.6524841569305799];
+        double[6] B = [-0.4595796326313102, 0.3564686452347805, -0.6259736132083633, -0.6005141346368048, -0.7929543095169764, -0.1923090704820083];
+        double[4] C = [0.13221746040160198, -0.08184982171814403, 0.33272397374142515, -0.4199450928368158];
+        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 2, 2, 3, 0.0, A.ptr, 3, B.ptr, 2, 0.0, C.ptr, 2);
+    checkD("dgemm_alpha0_beta0", C[], [0.0, 0.0, 0.0, 0.0]);
+    }
+    {
+        double[4] C = [0.35955398609543576, 0.47199654988215456, -0.5547549342426608, 0.367511678325642];
+        cblas_dgemm(CblasColMajor, CblasNoTrans, CblasTrans, 2, 2, 0, 1.5, null, 2, null, 2, -1.0, C.ptr, 2);
+    checkD("dgemm_k0_beta", C[], [-0.35955398609543576, -0.47199654988215456, 0.5547549342426608, -0.367511678325642]);
+    }
+    {
+        ComplexD[4] A = [ComplexD(-0.7908998172601629, 0.9173629120242768), ComplexD(0.9701652942507977, -0.7481223616952544), ComplexD(-0.7946704434788265, -0.3398538457935305), ComplexD(-0.5513758037529544, 0.7789340026417428)];
+        ComplexD[4] B = [ComplexD(0.4775228026094087, 0.8293501586058127), ComplexD(-0.8125000269376585, 0.4827226294894791), ComplexD(0.5560236576582152, -0.7628316157051886), ComplexD(0.7627667103637994, 0.5021729424665489)];
+        ComplexD[4] C = [ComplexD(0.8565605185194973, -0.9552064162851113), ComplexD(0.9608623899157462, -0.7627416411189198), ComplexD(-0.09539169228990407, 0.39801343520951393), ComplexD(-0.6068276256506582, 0.024521263786983383)];
+        ComplexD al = ComplexD(0.0, 0.0), be = ComplexD(0.5, -0.25);
+        cblas_zgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 2, 2, 2, &al, A.ptr, 2, B.ptr, 2, &be, C.ptr, 2);
+    checkComplexD("zgemm_alpha0_beta", C[], [ComplexD(0.18947865518847085, -0.69174333777243), ComplexD(0.28974578467814316, -0.6215864180383965), ComplexD(0.05180751265742645, 0.22285464067723298), ComplexD(-0.29728349687858324, 0.16396753830615624)]);
+    }
+    {
+        double[4] C = [1.25, -2.5, 3.75, 4.0];
+        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 0, 2, 3, 1.5, null, 3, null, 2, 2.0, C.ptr, 2);
+        ComplexD zero = ComplexD(0, 0);
+        cblas_zhemm(CblasColMajor, CblasLeft, CblasUpper, 2, 0, &zero, null, 2, null, 2, &zero, null, 2);
+        checkD("zero_dims_untouched", C[], [1.25, -2.5, 3.75, 4.0]);
+    }
     if (failures == 0) writeln("BLAS4DPP_ALL_OK checks=", checks);
     else { writeln("BLAS4DPP_FAILURES ", failures, " / ", checks); assert(false); }
 }
