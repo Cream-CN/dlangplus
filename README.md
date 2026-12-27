@@ -162,7 +162,9 @@ regular `std/*.d` Phobos build glob:
 
 - `std.bigint4dpp`: arbitrary precision signed integers with a GMP-style API
   (`mpz_init`, `mpz_add`, `mpz_tdiv_qr`, `mpz_powm`, `mpz_gcd`, bit operations,
-  string conversion in bases 2..62) plus D operator overloads.
+  string conversion in bases 2..62) plus D operator overloads. Large products
+  use Karatsuba multiplication above a 32-limb threshold, and add/sub avoid
+  copying their operand.
 - `std.bigintx` (and `BigintX!Bits` in `std.bigint4dpp`): fixed-width integer
   types from 1 to 65536 bits (`UintX!Bits` / `IntX!Bits`), with Zig-like
   wrapping arithmetic and explicit-width parsing, conversion, bit operations
