@@ -8,7 +8,6 @@
 
 module dmd.dppnarrowing;
 
-import core.stdc.string : strcmp, strncmp;
 
 import dmd.astcodegen;
 import dmd.astenums;
@@ -29,18 +28,7 @@ private extern (D) bool dppNarrowingExemptModule(FuncDeclaration f)
 {
     if (!f)
         return false;
-    Module m = f.getModule();
-    if (!m)
-        return false;
-
-    const(char)* name = m.toChars();
-    static immutable string[] prefixes = ["std.", "core.", "rt.", "ldc.", "etc."];
-    foreach (prefix; prefixes)
-    {
-        if (strncmp(name, prefix.ptr, prefix.length) == 0)
-            return true;
-    }
-    return strcmp(name, "object") == 0;
+    return dppIsRuntimeOrStdModule(f.getModule());
 }
 
 /**

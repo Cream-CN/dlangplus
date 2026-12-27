@@ -10,7 +10,6 @@
 
 module dmd.dppownership;
 
-import core.stdc.string : strcmp, strncmp;
 
 import dmd.astcodegen;
 import dmd.astenums;
@@ -47,14 +46,7 @@ extern (D) void dppCheckOwnership(FuncDeclaration f)
     {
         if (m.dppUnsafe)
             return;
-        const(char)* name = m.toChars();
-        static immutable string[] prefixes = ["std.", "core.", "rt.", "ldc.", "etc."];
-        foreach (prefix; prefixes)
-        {
-            if (strncmp(name, prefix.ptr, prefix.length) == 0)
-                return;
-        }
-        if (strcmp(name, "object") == 0)
+        if (dppIsRuntimeOrStdModule(m))
             return;
     }
 

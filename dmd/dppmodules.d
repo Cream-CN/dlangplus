@@ -8,26 +8,17 @@
 
 module dmd.dppmodules;
 
-import core.stdc.string : strcmp, strncmp, strlen;
 
 import dmd.dmodule;
 import dmd.errors;
 import dmd.globals;
 import dmd.location;
 
+import core.stdc.string : strlen;
+
 private bool dppIsRuntimeModule(Module m)
 {
-    if (!m)
-        return false;
-
-    const(char)* name = m.toChars();
-    static immutable string[] prefixes = ["std.", "core.", "rt.", "ldc.", "etc."];
-    foreach (prefix; prefixes)
-    {
-        if (strncmp(name, prefix.ptr, prefix.length) == 0)
-            return true;
-    }
-    return strcmp(name, "object") == 0;
+    return dppIsRuntimeOrStdModule(m);
 }
 
 /**
