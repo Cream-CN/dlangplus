@@ -116,6 +116,12 @@ public:
     {
         if (sc.debug_)
             return false;
+        if (!global.params.dppLegacyD && dppIsPureSafeContext(sc, f))
+        {
+            dppCheckPureSafeNoGC(e.loc, msg);
+            err = !global.params.dppTransition;
+            return true;
+        }
         if (!global.params.dppLegacyD && dppHasUseGC(sc, f))
         {
             dppMarkUseGC(f);
@@ -468,6 +474,60 @@ extern (D) bool dppHasUseGC(Scope* sc, FuncDeclaration f)
 }
 
 /**
+ * Returns true if `sc` / `f` is inside a D++ `@pure-safe` function or block.
+ * `@pure-safe` is strict: it forbids GC allocations even inside an `@usegc`
+ * or `@unsafe` block, because its contract excludes allocation entirely.
+ */
+extern (D) bool dppIsPureSafeContext(Scope* sc, FuncDeclaration f)
+{
+    if (f && (f.storage_class & STC.puresafe))
+        return true;
+    for (Scope* s = sc; s; s = s.enclosing)
+    {
+        if (s.stc & STC.puresafe)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Emit the D++ diagnostic for a GC operation forbidden by `@pure-safe`.
+ * Returns true when the operation has been handled (error, or warning under
+ * `-transition`).
+ */
+private bool dppCheckPureSafeNoGC(Loc loc, const(char)* msg)
+{
+    const action = msg ? msg : "this operation";
+    if (global.params.dppPackageNoGC)
+    {
+        error(loc, "D++ no-GC violation: %s is not allowed in a package declaring the `no-gc` capability", action);
+    }
+    else if (global.params.dppTransition)
+    {
+        warning(loc, "D++ transition: `@pure-safe` forbids %s and will become an error; remove the GC operation or the `@pure-safe` attribute", action);
+    }
+    else
+    {
+        error(loc, "D++ pure-safe violation: %s is not allowed in an `@pure-safe` function; remove the GC operation or the `@pure-safe` attribute", action);
+    }
+    return true;
+}
+
+/**
+ * Reject contradictory D++ attributes on a function (`@pure-safe @usegc`).
+ */
+extern (D) void dppCheckPureSafeAttributes(FuncDeclaration f)
+{
+    if (!f || global.params.dppLegacyD)
+        return;
+    if ((f.storage_class & STC.puresafe) && (f.storage_class & STC.usegc))
+    {
+        error(f.loc, "`@pure-safe` function `%s` cannot also be marked `@usegc`; `@pure-safe` forbids GC allocation",
+            f.toPrettyChars());
+    }
+}
+
+/**
  * Compiler runtime and standard library modules are compiled with legacy GC
  * rules until they are audited for D++ ownership annotations.
  */
@@ -529,6 +589,24 @@ extern (D) bool dppCallAllowsUseGC(FuncDeclaration callee, Scope* sc, Loc loc)
         return true;
 
     FuncDeclaration caller = sc ? sc.func : null;
+    if (dppIsPureSafeContext(sc, caller))
+    {
+        if (global.params.dppPackageNoGC)
+        {
+            error(loc, "D++ no-GC violation: package declares the `no-gc` capability, so calling `@usegc` %s `%s` is not allowed",
+                callee.kind(), callee.toPrettyChars());
+            return false;
+        }
+        if (global.params.dppTransition)
+        {
+            warning(loc, "D++ transition: `@pure-safe` forbids calling `@usegc` %s `%s` and will become an error; remove the call or the `@pure-safe` attribute",
+                callee.kind(), callee.toPrettyChars());
+            return true;
+        }
+        error(loc, "D++ pure-safe violation: calling `@usegc` %s `%s` is not allowed from an `@pure-safe` function; remove the GC call or the `@pure-safe` attribute",
+            callee.kind(), callee.toPrettyChars());
+        return false;
+    }
     if (global.params.dppPackageNoGC)
     {
         error(loc, "D++ no-GC violation: package declares the `no-gc` capability, so calling `@usegc` %s `%s` is not allowed",

@@ -1494,6 +1494,7 @@ else
          * done by TemplateInstance::semantic.
          * Otherwise, error gagging should be temporarily ungagged by functionSemantic3.
          */
+        dppCheckPureSafeAttributes(funcdecl);
         dppCheckRedundantUseGC(funcdecl);
         if (global.errors == oldErrors && funcdecl.fbody && funcdecl.type.ty != Terror)
         {
