@@ -331,6 +331,7 @@ struct Param
     d_bool dppManifestPresent;      // dpp.toml manifest was validated
     d_bool dppPackageNoGC;          // manifest declares no-gc
     d_bool dppPackageNeedsUseGC;    // manifest declares needs-usegc
+    d_bool dppDppi;                 // --dppi: emit .dppi interface files
 
 #if IN_LLVM
     // stuff which was extracted upstream into `driverParams` global:
@@ -402,6 +403,7 @@ const DString doc_ext  = "html";     // for Ddoc generated files
 const DString ddoc_ext = "ddoc";     // for Ddoc macro include files
 const DString dd_ext   = "dd";       // for Ddoc source files
 const DString hdr_ext  = "di";       // for D 'header' import files
+const DString dppi_ext = "dppi";     // for D++ declaration-only interface files
 const DString json_ext = "json";     // for JSON files
 const DString map_ext  = "map";      // for .map files
 const DString c_ext    = "c";        // for C source files

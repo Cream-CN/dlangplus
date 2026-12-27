@@ -319,6 +319,7 @@ extern (C++) struct Param
     bool dppManifestPresent;      /// a D++ `dpp.toml` manifest was validated
     bool dppPackageNoGC;          /// current manifest declares `no-gc`
     bool dppPackageNeedsUseGC;    /// current manifest declares `needs-usegc`
+    bool dppDppi;                 /// `--dppi`: emit `.dppi` interface files
 
 version (IN_LLVM)
 {
@@ -376,6 +377,7 @@ enum doc_ext  = "html";     // for Ddoc generated files
 enum ddoc_ext = "ddoc";     // for Ddoc macro include files
 enum dd_ext   = "dd";       // for Ddoc source files
 enum hdr_ext  = "di";       // for D 'header' import files
+enum dppi_ext = "dppi";     // for D++ declaration-only interface files
 enum json_ext = "json";     // for JSON files
 enum map_ext  = "map";      // for .map files
 enum c_ext    = "c";        // for C source files
