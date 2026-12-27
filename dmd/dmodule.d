@@ -463,7 +463,8 @@ else
         if (doDocComment)
             setDocfile();
         if (doHdrGen)
-            hdrfile = setOutfilename(global.params.dihdr.name, global.params.dihdr.dir, arg, hdr_ext);
+            hdrfile = setOutfilename(global.params.dihdr.name, global.params.dihdr.dir, arg,
+                global.params.dppDppi ? dppi_ext : hdr_ext);
 
         this.edition = global.params.edition;
     }
@@ -962,6 +963,8 @@ else
             amodules.push(this);
         }
         Compiler.onParseModule(this);
+        import dmd.dppinterface : dppValidateInterface;
+        dppValidateInterface(this);
         return this;
     }
 
