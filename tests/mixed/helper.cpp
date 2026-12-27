@@ -1,0 +1,11 @@
+#include "helper.hpp"
+
+#include <string>
+
+extern "C" int cpp_len(const char *text) {
+    std::string s(text);
+    // std::string usage proves the C++ standard library is linked in.
+    return static_cast<int>(s.size());
+}
+
+int cpp_add_one(int x) { return x + 1; }
