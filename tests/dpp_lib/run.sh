@@ -262,5 +262,9 @@ else
     fail=1
 fi
 
+# 24. --dpp-lock-write without a manifest.
+check_fail lockfile_write_without_manifest 'no `dpp.toml` manifest found' \
+    sh -c "cd empty && '$LDC' --dpp-lock-write"
+
 echo "D++ library management tests: $count passed"
 exit "$fail"
