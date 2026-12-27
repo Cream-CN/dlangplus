@@ -1173,7 +1173,15 @@ bool loadAndValidatePackage(const std::string &manifestPath,
     validator.visiting[manifestPath] = false;
     validator.done[manifestPath] = true;
     validator.loaded[manifestPath] = root;
-    validator.validateLockfile(options.lockfilePath);
+    if (options.writeLockfile)
+    {
+        if (errors.size() == before &&
+            validator.writeGeneratedLockfile(options.lockfilePath) &&
+            errors.size() == before)
+            validator.validateLockfile(options.lockfilePath);
+    }
+    else
+        validator.validateLockfile(options.lockfilePath);
 
     return errors.size() == before;
 }
