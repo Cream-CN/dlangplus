@@ -656,6 +656,10 @@ cl::opt<bool> dppManifestOnly(
 cl::opt<std::string> dppLockfile(
     "dpp-lock", cl::ZeroOrMore, cl::value_desc("path"),
     cl::desc("D++: use <path> as the package lockfile"));
+cl::opt<bool, true> dppDppi(
+    "dppi", cl::ZeroOrMore,
+    cl::desc("D++: generate declaration-only .dppi interface files"),
+    cl::location(global.params.dppDppi));
 
 cl::opt<bool> fNoModuleInfoLocalClasses(
     "fno-moduleinfo-localclasses", cl::ZeroOrMore,
