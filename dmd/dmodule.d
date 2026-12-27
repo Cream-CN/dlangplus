@@ -1104,6 +1104,39 @@ else
 
 }
 
+/**
+ * D++: returns true when `m` belongs to the compiler runtime or standard
+ * library (`std`, `core`, `rt`, `ldc`, `etc`, or `object`). These modules are
+ * currently exempt from D++'s default no-GC/ownership/narrowing checks.
+ */
+extern (D) bool dppIsRuntimeOrStdModule(Module m)
+{
+    if (!m)
+        return false;
+
+    // Module.toChars() only prints the leaf identifier, so climb the package
+    // chain to find the root package (e.g. `std` for `std.foo`).
+    Dsymbol p = m.parent;
+    while (p)
+    {
+        Package pkg = p.isPackage();
+        if (!pkg)
+            break;
+        if (pkg.parent && pkg.parent.isPackage())
+        {
+            p = pkg.parent;
+            continue;
+        }
+        const(char)* root = pkg.ident ? pkg.ident.toChars() : "";
+        return strcmp(root, "std") == 0 ||
+               strcmp(root, "core") == 0 ||
+               strcmp(root, "rt") == 0 ||
+               strcmp(root, "ldc") == 0 ||
+               strcmp(root, "etc") == 0;
+    }
+    return strcmp(m.ident.toChars(), "object") == 0;
+}
+
 /***********************************************************
  */
 extern (C++) struct ModuleDeclaration
