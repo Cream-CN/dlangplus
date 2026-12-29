@@ -84,6 +84,53 @@ void checkStructElems(StructLiteralExp *sle, ArrayParam<Type *> elemTypes) {
   }
 }
 
+struct DppAttr {
+  Loc loc;
+  std::string kind;
+  std::string arg1;
+  std::string arg2;
+};
+
+/// Decode a D++ builtin attribute marker string (`__dlangplus_attr__:kind...`).
+bool decodeDppAttr(Expression *attr, DppAttr &out) {
+  auto se = attr->isStringExp();
+  if (!se || se->sz != 1 || !se->string)
+    return false;
+  llvm::StringRef value(static_cast<const char *>(se->string), se->len);
+  if (!value.consume_front("__dlangplus_attr__:"))
+    return false;
+  out.loc = attr->loc;
+  auto sep = value.find('\x1f');
+  if (sep == llvm::StringRef::npos) {
+    out.kind = value.str();
+    return true;
+  }
+  out.kind = value.substr(0, sep).str();
+  value = value.drop_front(sep + 1);
+  sep = value.find('\x1f');
+  if (sep == llvm::StringRef::npos) {
+    out.arg1 = value.str();
+    return true;
+  }
+  out.arg1 = value.substr(0, sep).str();
+  out.arg2 = value.drop_front(sep + 1).str();
+  return true;
+}
+
+void applyLLVMAttrValue(llvm::StringRef key, llvm::StringRef value,
+                        llvm::AttrBuilder &attrs) {
+  if (value.empty()) {
+    const auto kind = llvm::Attribute::getAttrKindFromName(key);
+    if (kind != llvm::Attribute::None) {
+      attrs.addAttribute(kind);
+    } else {
+      attrs.addAttribute(key);
+    }
+  } else {
+    attrs.addAttribute(key, value);
+  }
+}
+
 /// Returns the StructLiteralExp magic attribute with identifier `id` from
 /// the ldc magic module with identifier `module_id` (attributes or dcompute)
 /// if it is applied to `sym`, otherwise returns nullptr.
@@ -235,16 +282,7 @@ void applyAttrLLVMAttr(StructLiteralExp *sle, llvm::AttrBuilder &attrs) {
   checkStructElems(sle, {Type::tstring, Type::tstring});
   llvm::StringRef key = getStringElem(sle, 0);
   llvm::StringRef value = getStringElem(sle, 1);
-  if (value.empty()) {
-    const auto kind = llvm::Attribute::getAttrKindFromName(key);
-    if (kind != llvm::Attribute::None) {
-      attrs.addAttribute(kind);
-    } else {
-      attrs.addAttribute(key);
-    }
-  } else {
-    attrs.addAttribute(key, value);
-  }
+  applyLLVMAttrValue(key, value, attrs);
 }
 
 // @llvmFastMathFlag("flag")
@@ -477,6 +515,30 @@ void applyVarDeclUDAs(VarDeclaration *decl, llvm::GlobalVariable *gvar) {
   Expressions *attrs = getAttributes(decl->userAttribDecl());
   expandTuples(attrs);
   for (auto &attr : *attrs) {
+    DppAttr dpp;
+    if (decodeDppAttr(attr, dpp)) {
+      if (dpp.kind == "used") {
+        gIR->usedArray.push_back(gvar);
+      } else if (dpp.kind == "global") {
+        // Module-level `_Global_` variables are already globals.
+      } else if (dpp.kind == "nodiscard") {
+        // Handled during semantic analysis for functions only.
+      } else if (dpp.kind == "nonnull" || dpp.kind == "restrict") {
+        // LLVM has no direct nonnull/noalias attributes for global variable
+        // storage; parameters and local pointer variables carry the stronger
+        // LLVM attributes/assumptions instead.
+        if (decl->type->toBasetype()->ty != TY::Tpointer &&
+            decl->type->toBasetype()->ty != TY::Tarray) {
+          error(dpp.loc, dpp.kind == "nonnull"
+                             ? "`_Dlangplus_unnull_` requires a pointer variable"
+                             : "`_Dlangplus_RestrictPoint_` requires a pointer variable");
+        }
+      } else {
+        error(dpp.loc, "D++ attribute `%s` is only valid on functions",
+              dpp.kind.c_str());
+      }
+      continue;
+    }
     auto sle = getLdcAttributesStruct(attr);
     if (!sle)
       continue;
@@ -511,6 +573,32 @@ void applyVarDeclUDAs(VarDeclaration *decl, llvm::GlobalVariable *gvar) {
   }
 }
 
+void applyLocalVarUDAs(VarDeclaration *decl, llvm::Value *storage) {
+  if (!decl || !storage || !decl->userAttribDecl())
+    return;
+  if (decl->type->toBasetype()->ty != TY::Tpointer)
+    return;
+  Expressions *attrs = getAttributes(decl->userAttribDecl());
+  if (!attrs)
+    return;
+  expandTuples(attrs);
+  for (auto &attr : *attrs) {
+    DppAttr dpp;
+    if (!decodeDppAttr(attr, dpp))
+      continue;
+    if (dpp.kind == "nonnull") {
+      LLValue *ptr = DtoLoad(getOpaquePtrType(), storage, ".dpp.nonnull");
+      auto *nullPtr = llvm::ConstantPointerNull::get(
+          llvm::cast<llvm::PointerType>(ptr->getType()));
+      auto *cmp = gIR->ir->CreateICmpNE(ptr, nullPtr);
+      gIR->ir->CreateCall(GET_INTRINSIC_DECL(assume, {}), {cmp});
+    }
+    // Local `restrict` is accepted for source compatibility; LLVM's NoAlias/
+    // separate_storage lowering requires at least two pointer values and is
+    // currently emitted for parameters.
+  }
+}
+
 void applyFuncDeclUDAs(FuncDeclaration *decl, IrFunction *irFunc) {
   // function UDAs
   if (decl->userAttribDecl()) {
@@ -519,7 +607,46 @@ void applyFuncDeclUDAs(FuncDeclaration *decl, IrFunction *irFunc) {
 
     Expressions *attrs = getAttributes(decl->userAttribDecl());
     expandTuples(attrs);
+    bool dppInline = false;
+    bool dppNoInline = false;
+    bool dppPure = false;
+    bool dppConst = false;
     for (auto &attr : *attrs) {
+      DppAttr dpp;
+      if (decodeDppAttr(attr, dpp)) {
+        if (dpp.kind == "inline") {
+          dppInline = true;
+        } else if (dpp.kind == "noinline") {
+          dppNoInline = true;
+        } else if (dpp.kind == "pure") {
+          dppPure = true;
+        } else if (dpp.kind == "constfn") {
+          dppConst = true;
+        } else if (dpp.kind == "used") {
+          gIR->usedArray.push_back(func);
+        } else if (dpp.kind == "noalias_return") {
+          if (func->getReturnType()->isPointerTy()) {
+            func->addRetAttr(llvm::Attribute::NoAlias);
+          } else {
+            error(dpp.loc, "`_Dlangplus_noAlias_` requires a pointer return type");
+          }
+        } else if (dpp.kind == "llvmattr") {
+          if (dpp.arg1.empty()) {
+            error(dpp.loc, "`__llvmattribute__` requires a non-empty attribute name");
+          } else {
+            llvm::AttrBuilder llvmAttrs(getGlobalContext());
+            applyLLVMAttrValue(dpp.arg1, dpp.arg2, llvmAttrs);
+            func->addFnAttrs(llvmAttrs);
+          }
+        } else if (dpp.kind == "nodiscard" || dpp.kind == "global" ||
+                   dpp.kind == "packed" || dpp.kind == "nonnull" ||
+                   dpp.kind == "restrict") {
+          // Handled by the frontend or only meaningful on parameters/variables.
+        } else {
+          error(dpp.loc, "unknown D++ attribute marker `%s`", dpp.kind.c_str());
+        }
+        continue;
+      }
       auto sle = getLdcAttributesStruct(attr);
       if (!sle)
         continue;
@@ -564,6 +691,20 @@ void applyFuncDeclUDAs(FuncDeclaration *decl, IrFunction *irFunc) {
             ident->toChars());
       }
     }
+    if (dppInline && dppNoInline) {
+      error(decl->loc, "conflicting `_Dlangplus_Inline_` and `_Dlangplus_unInline_` attributes");
+    } else if (dppInline) {
+      decl->neverInline = false;
+      decl->inlining = PINLINE::always;
+    } else if (dppNoInline) {
+      decl->inlining = PINLINE::never;
+      decl->neverInline = true;
+    }
+    if (dppConst) {
+      func->setDoesNotAccessMemory();
+    } else if (dppPure) {
+      func->setOnlyReadsMemory();
+    }
   }
 
   // parameter UDAs
@@ -580,6 +721,41 @@ void applyFuncDeclUDAs(FuncDeclaration *decl, IrFunction *irFunc) {
     Expressions *attrs = getAttributes(param->userAttribDecl);
     expandTuples(attrs);
     for (auto &attr : *attrs) {
+      DppAttr dpp;
+      if (decodeDppAttr(attr, dpp)) {
+        if (dpp.kind == "nonnull") {
+          if (arg->ltype->isPointerTy()) {
+            arg->attrs.addAttribute(llvm::Attribute::NonNull);
+          } else {
+            error(dpp.loc, "`_Dlangplus_unnull_` requires a pointer parameter");
+          }
+        } else if (dpp.kind == "restrict") {
+          if (arg->ltype->isPointerTy()) {
+            arg->attrs.addAttribute(llvm::Attribute::NoAlias);
+          } else if (param->type->toBasetype()->ty == TY::Tarray) {
+            arg->isRestrictSlice = true;
+          } else {
+            error(dpp.loc, "`_Dlangplus_RestrictPoint_` requires a pointer parameter");
+          }
+        } else if (dpp.kind == "llvmattr") {
+          if (dpp.arg1 == "noalias" && !arg->ltype->isPointerTy()) {
+            if (param->type->toBasetype()->ty == TY::Tarray)
+              arg->isRestrictSlice = true;
+          } else {
+            applyLLVMAttrValue(dpp.arg1, dpp.arg2, arg->attrs);
+          }
+        } else if (dpp.kind == "nodiscard" || dpp.kind == "global" ||
+                   dpp.kind == "packed" || dpp.kind == "inline" ||
+                   dpp.kind == "noinline" || dpp.kind == "pure" ||
+                   dpp.kind == "constfn" || dpp.kind == "used" ||
+                   dpp.kind == "noalias_return") {
+          error(dpp.loc, "D++ attribute `%s` is not valid on parameters",
+                dpp.kind.c_str());
+        } else {
+          error(dpp.loc, "unknown D++ attribute marker `%s`", dpp.kind.c_str());
+        }
+        continue;
+      }
       auto sle = getLdcAttributesStruct(attr);
       if (!sle)
         continue;

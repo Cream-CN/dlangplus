@@ -940,6 +940,9 @@ void DtoVarDeclaration(VarDeclaration *vd) {
       toElem(ex->exp);
     }
   }
+
+  if (IrLocal *irLocal = getIrLocal(vd, false))
+    applyLocalVarUDAs(vd, irLocal->value);
 }
 
 void DtoDeclarationExp(Dsymbol *declaration) {

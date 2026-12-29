@@ -23,10 +23,12 @@ class StructLiteralExp;
 struct IrFunction;
 namespace llvm {
 class GlobalVariable;
+class Value;
 }
 
 void applyFuncDeclUDAs(FuncDeclaration *decl, IrFunction *irFunc);
 void applyVarDeclUDAs(VarDeclaration *decl, llvm::GlobalVariable *gvar);
+void applyLocalVarUDAs(VarDeclaration *decl, llvm::Value *storage);
 
 bool hasCallingConventionUDA(FuncDeclaration *fd, llvm::CallingConv::ID *callconv);
 bool hasWeakUDA(Dsymbol *sym);
