@@ -17,7 +17,9 @@ import core.stdc.stdio;
 import core.stdc.string;
 
 import dmd.astenums;
-import dmd.dppmodules : dppRecordTrusted, dppRecordTemplate;
+import dmd.dsymbol : DSYM;
+import dmd.dppmodules : dppRecordTrusted, dppRecordTemplate,
+    dppBuiltinAttrName, dppMakeBuiltinAttrMarker, dppExpressionHasBuiltinAttr;
 import dmd.errorsink;
 import dmd.globals : global;
 import dmd.id;
@@ -814,6 +816,13 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 }
             case TOK.leftBracket:
                 {
+                    if (peekNext() == TOK.leftBracket)
+                    {
+                        AST.Expressions* exps = null;
+                        dppParseCppAttributeList(exps);
+                        pAttrs.udas = AST.UserAttributeDeclaration.concat(pAttrs.udas, exps);
+                        goto Lautodecl;
+                    }
                     if (peekNext() == TOK.rightBracket)
                         error("empty attribute list is not allowed");
                     error("use `@(attributes)` instead of `[attributes]`");
@@ -1440,6 +1449,204 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             td.ident ? td.ident.toChars() : null, td.dppReason, td.dppDoc);
     }
 
+    /// Build/consume helpers for D++ builtin attributes. They are stored as
+    /// string-literal UDAs so the existing UDA plumbing preserves prefix and
+    /// postfix placement without changing frontend class layouts.
+    private void dppParseBuiltinAttrArgs(ref string[] args, Loc loc)
+    {
+        // token is at '('
+        nextToken();
+        while (token.value != TOK.endOfFile && token.value != TOK.rightParenthesis)
+        {
+            if (token.value == TOK.string_)
+            {
+                args ~= token.ustring[0 .. token.len].idup;
+                nextToken();
+            }
+            else
+            {
+                error(token.loc, "expected string literal argument in D++ attribute");
+                int depth = 0;
+                while (token.value != TOK.endOfFile)
+                {
+                    if (token.value == TOK.leftParenthesis)
+                        depth++;
+                    else if (token.value == TOK.rightParenthesis)
+                    {
+                        if (depth == 0)
+                            break;
+                        depth--;
+                    }
+                    else if (token.value == TOK.comma && depth == 0)
+                        break;
+                    nextToken();
+                }
+            }
+            if (token.value == TOK.comma)
+            {
+                nextToken();
+                continue;
+            }
+            break;
+        }
+        if (token.value == TOK.rightParenthesis)
+            nextToken();
+        else
+            error(loc, "expected `)` after D++ attribute arguments");
+    }
+
+    private bool dppParseBuiltinAttribute(ref AST.Expressions* udas)
+    {
+        // token is on the attribute identifier; consumes the attribute and any
+        // string-literal arguments, leaving the token on what follows.
+        string canonical;
+        if (token.value != TOK.identifier ||
+            !dppBuiltinAttrName(token.ident.toString(), canonical))
+            return false;
+        const loc = token.loc;
+        const rawName = token.ident.toString();
+        nextToken(); // consume name
+        string[] args;
+        if (token.value == TOK.leftParenthesis)
+            dppParseBuiltinAttrArgs(args, loc);
+
+        if (canonical == "nodiscard")
+        {
+            if (args.length > 1)
+                error(loc, "`nodiscard` takes at most one message argument");
+        }
+        else if (canonical == "llvmattr")
+        {
+            if (args.length < 1 || args.length > 2)
+                error(loc, "`__llvmattribute__` expects one or two string arguments");
+        }
+        else if (args.length != 0)
+        {
+            error(loc, "D++ attribute `%.*s` does not take arguments", cast(int) rawName.length, rawName.ptr);
+        }
+
+        string a1 = args.length > 0 ? args[0] : null;
+        string a2 = args.length > 1 ? args[1] : null;
+        if (udas is null)
+            udas = new AST.Expressions();
+        auto marker = dppMakeBuiltinAttrMarker(canonical, a1, a2);
+        udas.push(new AST.StringExp(loc, cast(const(void)[]) marker));
+        return true;
+    }
+
+    private void dppConsumeBalancedParens()
+    {
+        // token is at '('
+        int depth = 0;
+        while (token.value != TOK.endOfFile)
+        {
+            if (token.value == TOK.leftParenthesis)
+                depth++;
+            else if (token.value == TOK.rightParenthesis)
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    nextToken();
+                    return;
+                }
+            }
+            nextToken();
+        }
+    }
+
+    private void dppParseCppAttributeList(ref AST.Expressions* udas)
+    {
+        // token is at the first `[` of `[[...]]`
+        const startLoc = token.loc;
+        nextToken(); // second '['
+        nextToken(); // attribute content
+        while (token.value != TOK.endOfFile)
+        {
+            if (token.value == TOK.rightBracket && peekNext() == TOK.rightBracket)
+            {
+                nextToken();
+                nextToken();
+                return;
+            }
+            if (token.value == TOK.comma)
+            {
+                nextToken();
+                continue;
+            }
+            if (token.value == TOK.identifier)
+            {
+                string canonical;
+                if (dppBuiltinAttrName(token.ident.toString(), canonical))
+                {
+                    dppParseBuiltinAttribute(udas);
+                    continue;
+                }
+                error(token.loc, "unknown C++ attribute `%s`", token.ident.toChars());
+                nextToken();
+                if (token.value == TOK.leftParenthesis)
+                    dppConsumeBalancedParens();
+                continue;
+            }
+            error(token.loc, "expected attribute name in `[[...]]`");
+            nextToken();
+        }
+        error(startLoc, "unterminated `[[...]]` attribute list");
+    }
+
+    private bool dppHasGlobalAttrInUdas(AST.Expressions* udas)
+    {
+        if (!udas)
+            return false;
+        foreach (e; *udas)
+            if (dppExpressionHasBuiltinAttr(e, "global"))
+                return true;
+        return false;
+    }
+
+    private bool dppIsGlobalDeclaration(AST.Dsymbol d)
+    {
+        if (!d || d.dsym != DSYM.userAttributeDeclaration)
+            return false;
+        auto uad = cast(AST.UserAttributeDeclaration) cast(void*) d;
+        return dppHasGlobalAttrInUdas(uad.atts);
+    }
+
+    private AST.Statement dppTransformGlobalDeclaration(AST.Dsymbol d, Loc loc)
+    {
+        auto uad = dppIsGlobalDeclaration(d) ? cast(AST.UserAttributeDeclaration) cast(void*) d : null;
+        AST.Statements* stmts = new AST.Statements();
+        if (uad && uad.decl)
+        {
+            foreach (ds; *uad.decl)
+            {
+                auto v = cast(AST.VarDeclaration) ds;
+                if (!v)
+                {
+                    error(ds.loc, "`_Global_` is only valid on variable declarations");
+                    continue;
+                }
+                if (v._init)
+                {
+                    auto ei = v._init.isExpInitializer();
+                    if (!ei)
+                    {
+                        error(v.loc, "`_Global_` variable initializer must be an expression");
+                        continue;
+                    }
+                    auto lhs = new AST.IdentifierExp(v.loc, v.ident);
+                    auto assign = new AST.AssignExp(v.loc, lhs, ei.exp);
+                    stmts.push(new AST.ExpStatement(v.loc, assign));
+                }
+            }
+        }
+        if (stmts.length == 0)
+            return new AST.ExpStatement(loc, cast(AST.Expression) null);
+        if (stmts.length == 1)
+            return (*stmts)[0];
+        return new AST.CompoundStatement(loc, stmts);
+    }
+
     private STC parseAttribute(ref AST.Expressions* udas)
     {
         nextToken();
@@ -1464,6 +1671,10 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
         if (token.value == TOK.identifier)
         {
+            // D++ builtin identifier attributes (`@_Dlangplus_Inline_`, ...).
+            if (dppParseBuiltinAttribute(udas))
+                return STC.none;
+
             // If we find a builtin attribute, we're done, return immediately.
             if (STC stc = isBuiltinAtAttribute(token.ident))
             {
@@ -1689,6 +1900,23 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             case TOK.rvalue:
                 stc = STC.rvalue;
                 break;
+
+            case TOK.leftBracket:
+                if (peekNext() == TOK.leftBracket)
+                {
+                    AST.Expressions* udas = null;
+                    dppParseCppAttributeList(udas);
+                    if (udas)
+                    {
+                        if (pudas)
+                            *pudas = AST.UserAttributeDeclaration.concat(*pudas, udas);
+                        else
+                            error("user-defined attributes cannot appear as postfixes");
+                        continue;
+                    }
+                    break;
+                }
+                return storageClass;
 
             case TOK.at:
                 {
@@ -3238,6 +3466,14 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                         goto default;
                     stc = STC.wild;
                     goto L2;
+                case TOK.leftBracket:
+                    if (peekNext() == TOK.leftBracket)
+                    {
+                        dppParseCppAttributeList(udas);
+                        goto L3;
+                    }
+                    goto default;
+
                 case TOK.at:
                     {
                         AST.Expressions* exps = null;
@@ -4618,6 +4854,20 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
         while (1)
         {
+            if (token.value == TOK.leftBracket && peekNext() == TOK.leftBracket)
+            {
+                dppParseCppAttributeList(udas);
+                continue;
+            }
+            if (token.value == TOK.identifier)
+            {
+                string canonical;
+                if (dppBuiltinAttrName(token.ident.toString(), canonical))
+                {
+                    dppParseBuiltinAttribute(udas);
+                    continue;
+                }
+            }
             switch (token.value)
             {
             case TOK.const_:
@@ -4906,6 +5156,21 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 addComment(d, comment);
                 return a;
             }
+            if (dppHasGlobalAttrInUdas(udas) && token.value == TOK.identifier &&
+                peekNext() == TOK.semicolon)
+            {
+                const gloc = token.loc;
+                auto v = new AST.VarDeclaration(gloc, null, token.ident, null, STC.none);
+                nextToken();
+                nextToken(); // ;
+                auto inner = new AST.Dsymbols();
+                inner.push(v);
+                auto arr = new AST.Dsymbols();
+                arr.push(new AST.UserAttributeDeclaration(udas, inner));
+                addComment((*arr)[0], comment);
+                return arr;
+            }
+
             if (token.value == TOK.struct_ ||
                      token.value == TOK.union_ ||
                      token.value == TOK.class_ ||
@@ -6261,6 +6526,9 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         {
         case TOK.identifier:
             {
+                string canonical;
+                if (dppBuiltinAttrName(token.ident.toString(), canonical))
+                    goto Ldeclaration;
                 /* A leading identifier can be a declaration, label, or expression.
                  * The easiest case to check first is label:
                  */
@@ -6342,7 +6610,6 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         case TOK.function_:
         case TOK.typeid_:
         case TOK.is_:
-        case TOK.leftBracket:
         case TOK.file:
         case TOK.fileFullPath:
         case TOK.line:
@@ -6394,6 +6661,11 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 s = new AST.ExpStatement(loc, exp);
                 break;
             }
+        case TOK.leftBracket:
+            if (peekNext() == TOK.leftBracket)
+                goto Ldeclaration;
+            goto Lexp;
+
         case TOK.at:
             {
                 // D++ statement attribute block, e.g. `@usegc(region) { ... }`.
@@ -6519,6 +6791,33 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         Ldeclaration:
             {
                 AST.Dsymbols* a = parseDeclarations(false, null, null);
+                bool hasGlobal = false;
+                foreach (d; *a)
+                {
+                    if (dppIsGlobalDeclaration(d))
+                    {
+                        hasGlobal = true;
+                        break;
+                    }
+                }
+                if (hasGlobal)
+                {
+                    auto stmts = new AST.Statements();
+                    foreach (d; *a)
+                    {
+                        if (dppIsGlobalDeclaration(d))
+                            stmts.push(dppTransformGlobalDeclaration(d, loc));
+                        else
+                            error(d.loc, "only `_Global_` declarations can appear here");
+                    }
+                    if (stmts.length == 1)
+                        s = (*stmts)[0];
+                    else
+                        s = new AST.CompoundDeclarationStatement(loc, stmts);
+                    if (flags & ParseStatementFlags.scope_)
+                        s = new AST.ScopeStatement(loc, s, token.loc);
+                    break;
+                }
                 if (a.length > 1)
                 {
                     auto as = new AST.Statements();
