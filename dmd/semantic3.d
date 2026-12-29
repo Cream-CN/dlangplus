@@ -33,6 +33,7 @@ import dmd.dimport;
 import dmd.dinterpret;
 import dmd.dmodule;
 import dmd.dscope;
+import dmd.dppmodules : dppHasBuiltinAttr;
 import dmd.dppownership : dppCheckOwnership;
 import dmd.dppshared;
 import dmd.dppnarrowing : dppCheckNarrowing;
@@ -311,6 +312,26 @@ private extern(C++) final class Semantic3Visitor : Visitor
         TypeFunction f = cast(TypeFunction)funcdecl.type;
         if (!funcdecl.inferRetType && f.next.ty == Terror)
             return;
+
+        // In debug builds, `_Dlangplus_Const_` opts into D's purity checker
+        // for this function body without mutating its type or name mangling;
+        // LLVM lowering adds `memory(none)` independently.
+        bool dppConstPurityCheck = false;
+        if (!global.params.release && funcdecl.fbody &&
+            dppHasBuiltinAttr(funcdecl, "constfn"))
+        {
+            import dmd.funcsem : dppForcePurityCheck;
+            dppForcePurityCheck(funcdecl, true);
+            dppConstPurityCheck = true;
+        }
+        scope (exit)
+        {
+            if (dppConstPurityCheck)
+            {
+                import dmd.funcsem : dppForcePurityCheck;
+                dppForcePurityCheck(funcdecl, false);
+            }
+        }
 
         if (!funcdecl.fbody && funcdecl.inferRetType && !f.next)
         {

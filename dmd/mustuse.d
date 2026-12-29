@@ -16,6 +16,7 @@ import dmd.errors;
 import dmd.expression;
 import dmd.identifier;
 import dmd.location;
+import dmd.dppmodules : dppHasBuiltinAttr, dppGetBuiltinAttrArg;
 
 /**
  * Check whether discarding an expression would violate the requirements of
@@ -33,6 +34,23 @@ bool checkMustUse(Expression e, Scope* sc)
     import dmd.typesem : toDsymbol;
 
     assert(e.type);
+    if (auto ce = e.isCallExp())
+    {
+        if (auto f = ce.f)
+        {
+            if (dppHasBuiltinAttr(f, "nodiscard"))
+            {
+                string reason;
+                dppGetBuiltinAttrArg(f, "nodiscard", reason);
+                if (reason.length)
+                    warning(e.loc, "ignoring return value of `%s`, marked `_Dlangplus_noDiscard_`: %.*s; prepend `cast(void)` if intentional",
+                        f.toPrettyChars(), cast(int)reason.length, reason.ptr);
+                else
+                    warning(e.loc, "ignoring return value of `%s`, marked `_Dlangplus_noDiscard_`; prepend `cast(void)` if intentional",
+                        f.toPrettyChars());
+            }
+        }
+    }
     if (auto sym = e.type.toDsymbol(sc))
     {
         auto sd = sym.isStructDeclaration();

@@ -3652,6 +3652,8 @@ extern (D) bool checkNRVO(FuncDeclaration fd)
  */
 extern (D) bool setImpure(FuncDeclaration fd, Loc loc, const(char)* fmt, RootObject[] args...)
 {
+    if ((cast(void*) fd) in dppForcedPurity)
+        return true;
     if (fd.purityInprocess)
     {
         fd.purityInprocess = false;
@@ -3676,10 +3678,28 @@ extern (D) bool setImpure(FuncDeclaration fd, Loc loc, const(char)* fmt, RootObj
     return false;
 }
 
+// D++: functions temporarily treated as pure for the `_Dlangplus_Const_`
+// debug purity check. Kept out-of-band so type purity and name mangling are
+// not mutated.
+private bool[void*] dppForcedPurity;
+
+extern (D) void dppForcePurityCheck(FuncDeclaration fd, bool enable)
+{
+    if (!fd)
+        return;
+    const key = cast(void*) fd;
+    if (enable)
+        dppForcedPurity[key] = true;
+    else
+        dppForcedPurity.remove(key);
+}
+
 PURE isPure(FuncDeclaration fd)
 {
     //printf("FuncDeclaration::isPure() '%s'\n", toChars());
 
+    if ((cast(void*) fd) in dppForcedPurity)
+        return PURE.const_;
 
     TypeFunction tf = fd.type.toTypeFunction();
     if (fd.purityInprocess)

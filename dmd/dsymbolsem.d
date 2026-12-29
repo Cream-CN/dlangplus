@@ -35,6 +35,7 @@ import dmd.dimport;
 import dmd.dinterpret;
 import dmd.dmodule;
 import dmd.dscope;
+import dmd.dppmodules : dppHasBuiltinAttr;
 import dmd.dstruct;
 import dmd.dsymbol;
 import dmd.dtemplate;
@@ -4697,6 +4698,7 @@ else
         if (sd.semanticRun >= PASS.semanticdone)
             return;
         const errors = global.errors;
+        bool dppPacked = false;
 
         //printf("+StructDeclaration::semantic(this=%p, '%s', sizeok = %d)\n", sd, sd.toPrettyChars(), sd.sizeok);
         Scope* scx = null;
@@ -4717,7 +4719,20 @@ else
         if (sd.errors)
             sd.type = Type.terror;
         if (sd.semanticRun == PASS.initial)
+        {
             sd.type = sd.type.addSTC(sc.stc | sd.storage_class);
+            // The packed layout must be known before typeSemantic computes
+            // the struct's cached size/alignment.
+            sd.userAttribDecl = sc.userAttribDecl;
+            if (dppHasBuiltinAttr(sd, "packed"))
+            {
+                // `_Dlangplus_PackedStruct_` / `[[_Dlangplus_PackedStruct_]]`
+                // behaves like `align(1)` with #pragma pack semantics.
+                dppPacked = true;
+                sd.alignment.set(1);
+                sd.alignment.setPack();
+            }
+        }
         sd.type = sd.type.typeSemantic(sd.loc, sc);
         auto ts = sd.type.isTypeStruct();
         if (ts)
@@ -4750,7 +4765,6 @@ else
             if (sd.storage_class & STC.abstract_)
                 .error(sd.loc, "%s `%s` structs, unions cannot be `abstract`", sd.kind, sd.toPrettyChars);
 
-            sd.userAttribDecl = sc.userAttribDecl;
 
             if (sc.linkage == LINK.cpp)
                 sd.classKind = ClassKind.cpp;
@@ -4779,6 +4793,13 @@ else
         }
 
         auto sc2 = sd.newScope(sc);
+        if (dppPacked)
+        {
+            structalign_t pa;
+            pa.set(1);
+            pa.setPack();
+            sc2.aligndecl = new AlignDeclaration(sd.loc, pa, null);
+        }
 
         /* Set scope so if there are forward references, we still might be able to
          * resolve individual members like enums.
