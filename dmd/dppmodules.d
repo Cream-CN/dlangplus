@@ -10,7 +10,9 @@ module dmd.dppmodules;
 
 
 import dmd.dmodule;
+import dmd.dsymbol;
 import dmd.errors;
+import dmd.expression;
 import dmd.globals;
 import dmd.location;
 
@@ -274,4 +276,148 @@ extern (D) void dppCheckImportCycles()
         if (m && !dppIsRuntimeModule(m) && state.get(m, 0) == 0)
             dfs(m);
     }
+}
+
+/// Prefix used for compiler-internal builtin attribute markers stored as
+/// string-literal UDAs. Keeping markers as ordinary expressions lets prefix
+/// and postfix attributes flow through the existing UDA plumbing without
+/// changing DMD's ABI-visible class layouts.
+enum string dppBuiltinAttrPrefix = "__dlangplus_attr__:";
+
+/// Convert a D++ builtin attribute spelling to its canonical internal name.
+extern (D) bool dppBuiltinAttrName(const(char)[] raw, out string canonical)
+{
+    switch (raw)
+    {
+        case "_Dlangplus_Inline_":       canonical = "inline"; return true;
+        case "_Dlangplus_Pure_":         canonical = "pure"; return true;
+        case "_Dlangplus_Const_":        canonical = "constfn"; return true;
+        case "_Dlangplus_unInline_":     canonical = "noinline"; return true;
+        case "_Global_":                 canonical = "global"; return true;
+        case "_Dlangplus_unnull_":       canonical = "nonnull"; return true;
+        case "_Dlangplus_noDiscard_":    canonical = "nodiscard"; return true;
+        case "nodiscard":                canonical = "nodiscard"; return true;
+        case "_Dlangplus_Used_":         canonical = "used"; return true;
+        case "_Dlangplus_PackedStruct_": canonical = "packed"; return true;
+        case "_Dlangplus_noAlias_":      canonical = "noalias_return"; return true;
+        case "_Dlangplus_RestrictPoint_": canonical = "restrict"; return true;
+        case "__llvmattribute__":        canonical = "llvmattr"; return true;
+        default: return false;
+    }
+}
+
+/// Build the string-literal payload for a builtin attribute marker.
+extern (D) string dppMakeBuiltinAttrMarker(string kind, string arg1 = null, string arg2 = null)
+{
+    string result = dppBuiltinAttrPrefix ~ kind;
+    if (arg1 !is null)
+    {
+        result ~= '\x1f';
+        result ~= arg1;
+        if (arg2 !is null)
+        {
+            result ~= '\x1f';
+            result ~= arg2;
+        }
+    }
+    return result;
+}
+
+/// Decode a marker string into canonical name and up to two arguments.
+extern (D) bool dppDecodeBuiltinAttrMarker(const(char)[] s,
+    out string kind, out string arg1, out string arg2)
+{
+    kind = null;
+    arg1 = null;
+    arg2 = null;
+    if (s.length < dppBuiltinAttrPrefix.length ||
+        s[0 .. dppBuiltinAttrPrefix.length] != dppBuiltinAttrPrefix)
+        return false;
+
+    const(char)[] rest = s[dppBuiltinAttrPrefix.length .. $];
+    size_t first = size_t.max;
+    size_t second = size_t.max;
+    foreach (i; 0 .. rest.length)
+    {
+        if (rest[i] == '\x1f')
+        {
+            if (first == size_t.max)
+                first = i;
+            else
+            {
+                second = i;
+                break;
+            }
+        }
+    }
+    if (first == size_t.max)
+    {
+        kind = rest.idup;
+        return true;
+    }
+    kind = rest[0 .. first].idup;
+    if (second == size_t.max)
+    {
+        arg1 = rest[first + 1 .. $].idup;
+        return true;
+    }
+    arg1 = rest[first + 1 .. second].idup;
+    arg2 = rest[second + 1 .. $].idup;
+    return true;
+}
+
+/// Check whether an expression tree contains a marker for the given attribute.
+extern (D) bool dppExpressionHasBuiltinAttr(Expression e, string kind)
+{
+    if (!e)
+        return false;
+    if (auto se = e.isStringExp())
+    {
+        if (se.sz != 1)
+            return false;
+        string k, a1, a2;
+        return dppDecodeBuiltinAttrMarker(se.peekString(), k, a1, a2) && k == kind;
+    }
+    if (auto te = e.isTupleExp())
+    {
+        if (te.exps)
+            foreach (x; *te.exps)
+                if (dppExpressionHasBuiltinAttr(x, kind))
+                    return true;
+    }
+    return false;
+}
+
+/// Check whether a symbol's user-defined attributes include a D++ builtin marker.
+extern (D) bool dppHasBuiltinAttr(Dsymbol sym, string kind)
+{
+    if (!sym || !sym.userAttribDecl || !sym.userAttribDecl.atts)
+        return false;
+    foreach (e; *sym.userAttribDecl.atts)
+        if (dppExpressionHasBuiltinAttr(e, kind))
+            return true;
+    return false;
+}
+
+/// Retrieve the first string argument attached to a builtin marker, if any.
+extern (D) bool dppGetBuiltinAttrArg(Dsymbol sym, string kind, out string arg1)
+{
+    arg1 = null;
+    if (!sym || !sym.userAttribDecl || !sym.userAttribDecl.atts)
+        return false;
+    foreach (e; *sym.userAttribDecl.atts)
+    {
+        if (auto se = e.isStringExp())
+        {
+            if (se.sz != 1)
+                continue;
+            string k, a1, a2;
+            if (dppDecodeBuiltinAttrMarker(se.peekString(), k, a1, a2) && k == kind)
+            {
+                arg1 = a1;
+                return true;
+            }
+        }
+    }
+    return false;
 }
