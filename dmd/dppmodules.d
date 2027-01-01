@@ -14,9 +14,10 @@ import dmd.dsymbol;
 import dmd.errors;
 import dmd.expression;
 import dmd.globals;
+import dmd.identifier;
 import dmd.location;
 
-import core.stdc.stdio : FILE, fclose, ferror, fopen, fprintf, fputc, fputs;
+import core.stdc.stdio : FILE, fclose, ferror, fopen, fprintf, fputc, fputs, snprintf;
 import core.stdc.string : strlen;
 
 /// One structured D++ annotation record emitted by `--dpp-metadata`.
@@ -278,11 +279,11 @@ extern (D) void dppCheckImportCycles()
     }
 }
 
-/// Prefix used for compiler-internal builtin attribute markers stored as
-/// string-literal UDAs. Keeping markers as ordinary expressions lets prefix
-/// and postfix attributes flow through the existing UDA plumbing without
-/// changing DMD's ABI-visible class layouts.
-enum string dppBuiltinAttrPrefix = "__dlangplus_attr__:";
+/// Versioned prefix used for compiler-internal builtin attribute markers.
+/// Fields are length-prefixed so arbitrary argument bytes and empty strings
+/// are represented unambiguously; user source strings using this reserved
+/// prefix are treated as internal compiler attributes.
+enum string dppBuiltinAttrPrefix = "__dlangplus_attr_v2__:";
 
 /// Convert a D++ builtin attribute spelling to its canonical internal name.
 extern (D) bool dppBuiltinAttrName(const(char)[] raw, out string canonical)
@@ -306,27 +307,36 @@ extern (D) bool dppBuiltinAttrName(const(char)[] raw, out string canonical)
     }
 }
 
-/// Build the string-literal payload for a builtin attribute marker.
-extern (D) string dppMakeBuiltinAttrMarker(string kind, string arg1 = null, string arg2 = null)
+private string dppDecimal(size_t n)
 {
-    string result = dppBuiltinAttrPrefix ~ kind;
-    if (arg1 !is null)
-    {
-        result ~= '\x1f';
-        result ~= arg1;
-        if (arg2 !is null)
-        {
-            result ~= '\x1f';
-            result ~= arg2;
-        }
-    }
-    return result;
+    char[32] buf;
+    const len = snprintf(buf.ptr, buf.length, "%llu",
+        cast(ulong) n);
+    return buf[0 .. len].idup;
 }
 
-/// Decode a marker string into canonical name and up to two arguments.
-extern (D) bool dppDecodeBuiltinAttrMarker(const(char)[] s,
-    out string kind, out string arg1, out string arg2)
+private string dppMarkerField(string value)
 {
+    if (!value)
+        return "0:";
+    return dppDecimal(value.length) ~ ":" ~ value;
+}
+
+/// Build the length-prefixed, runtime-nonce string payload for a builtin
+/// attribute marker. Fields: original spelling, canonical name, arg1, arg2.
+extern (D) string dppMakeBuiltinAttrMarker(string rawName, string kind,
+    string arg1 = null, string arg2 = null)
+{
+    return dppBuiltinAttrPrefix ~ dppMarkerField(rawName) ~
+        dppMarkerField(kind) ~ dppMarkerField(arg1) ~ dppMarkerField(arg2);
+}
+
+/// Decode a marker string into its spelling, canonical name and up to two
+/// arguments. Length prefixes make arbitrary bytes in arguments unambiguous.
+extern (D) bool dppDecodeBuiltinAttrMarker(const(char)[] s,
+    out string rawName, out string kind, out string arg1, out string arg2)
+{
+    rawName = null;
     kind = null;
     arg1 = null;
     arg2 = null;
@@ -334,35 +344,54 @@ extern (D) bool dppDecodeBuiltinAttrMarker(const(char)[] s,
         s[0 .. dppBuiltinAttrPrefix.length] != dppBuiltinAttrPrefix)
         return false;
 
-    const(char)[] rest = s[dppBuiltinAttrPrefix.length .. $];
-    size_t first = size_t.max;
-    size_t second = size_t.max;
-    foreach (i; 0 .. rest.length)
+    size_t pos = dppBuiltinAttrPrefix.length;
+    string[4] fields;
+    foreach (idx; 0 .. 4)
     {
-        if (rest[i] == '\x1f')
+        if (pos >= s.length)
+            return false;
+        size_t n = 0;
+        size_t digits = 0;
+        while (pos < s.length && s[pos] >= '0' && s[pos] <= '9')
         {
-            if (first == size_t.max)
-                first = i;
-            else
-            {
-                second = i;
-                break;
-            }
+            if (digits >= 18)
+                return false;
+            n = n * 10 + cast(size_t)(s[pos] - '0');
+            digits++;
+            pos++;
         }
+        if (digits == 0 || pos >= s.length || s[pos] != ':')
+            return false;
+        pos++;
+        if (n > s.length - pos)
+            return false;
+        fields[idx] = s[pos .. pos + n].idup;
+        pos += n;
     }
-    if (first == size_t.max)
-    {
-        kind = rest.idup;
-        return true;
-    }
-    kind = rest[0 .. first].idup;
-    if (second == size_t.max)
-    {
-        arg1 = rest[first + 1 .. $].idup;
-        return true;
-    }
-    arg1 = rest[first + 1 .. second].idup;
-    arg2 = rest[second + 1 .. $].idup;
+    if (pos != s.length)
+        return false;
+    rawName = fields[0];
+    kind = fields[1];
+    arg1 = fields[2];
+    arg2 = fields[3];
+    return true;
+}
+
+/// Reserved identifier prefix used by parser-lowered `_Global_` references.
+/// It contains `:`, so user source identifiers cannot collide with it.
+enum string dppGlobalAliasIdentPrefix = "__dpp_global_alias__:";
+
+/// Decode a parser-lowered `_Global_` identifier back to its source spelling.
+extern (D) bool dppDecodeGlobalAliasIdent(Identifier ident, out string original)
+{
+    original = null;
+    if (!ident)
+        return false;
+    auto text = ident.toString();
+    if (text.length <= dppGlobalAliasIdentPrefix.length ||
+        text[0 .. dppGlobalAliasIdentPrefix.length] != dppGlobalAliasIdentPrefix)
+        return false;
+    original = text[dppGlobalAliasIdentPrefix.length .. $].idup;
     return true;
 }
 
@@ -375,8 +404,8 @@ extern (D) bool dppExpressionHasBuiltinAttr(Expression e, string kind)
     {
         if (se.sz != 1)
             return false;
-        string k, a1, a2;
-        return dppDecodeBuiltinAttrMarker(se.peekString(), k, a1, a2) && k == kind;
+        string raw, k, a1, a2;
+        return dppDecodeBuiltinAttrMarker(se.peekString(), raw, k, a1, a2) && k == kind;
     }
     if (auto te = e.isTupleExp())
     {
@@ -399,6 +428,29 @@ extern (D) bool dppHasBuiltinAttr(Dsymbol sym, string kind)
     return false;
 }
 
+/// Retrieve the original attribute spelling for a builtin marker, if present.
+extern (D) bool dppGetBuiltinAttrRawName(Dsymbol sym, string kind, out string rawName)
+{
+    rawName = null;
+    if (!sym || !sym.userAttribDecl || !sym.userAttribDecl.atts)
+        return false;
+    foreach (e; *sym.userAttribDecl.atts)
+    {
+        if (auto se = e.isStringExp())
+        {
+            if (se.sz != 1)
+                continue;
+            string raw, k, a1, a2;
+            if (dppDecodeBuiltinAttrMarker(se.peekString(), raw, k, a1, a2) && k == kind)
+            {
+                rawName = raw;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /// Retrieve the first string argument attached to a builtin marker, if any.
 extern (D) bool dppGetBuiltinAttrArg(Dsymbol sym, string kind, out string arg1)
 {
@@ -411,8 +463,8 @@ extern (D) bool dppGetBuiltinAttrArg(Dsymbol sym, string kind, out string arg1)
         {
             if (se.sz != 1)
                 continue;
-            string k, a1, a2;
-            if (dppDecodeBuiltinAttrMarker(se.peekString(), k, a1, a2) && k == kind)
+            string raw, k, a1, a2;
+            if (dppDecodeBuiltinAttrMarker(se.peekString(), raw, k, a1, a2) && k == kind)
             {
                 arg1 = a1;
                 return true;

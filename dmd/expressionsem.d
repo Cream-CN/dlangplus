@@ -5456,7 +5456,32 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
         }
 
         Dsymbol scopesym;
-        Dsymbol s = sc.search(exp.loc, exp.ident, scopesym);
+        Dsymbol s;
+        import dmd.dppmodules : dppDecodeGlobalAliasIdent;
+        string dppOriginalGlobalName;
+        if (dppDecodeGlobalAliasIdent(exp.ident, dppOriginalGlobalName))
+        {
+            // `_Global_ x = expr;` always binds `x` to the current module
+            // scope, bypassing any local shadowing declaration. The marked
+            // identifier also survives template instantiation/cloning.
+            exp.ident = Identifier.idPool(dppOriginalGlobalName);
+            import dmd.dmodule : Module;
+            Module mod = sc._module;
+            s = mod && mod.symtab ? mod.symtab.lookup(exp.ident) : null;
+            scopesym = mod;
+            if (!s)
+            {
+                error(exp.loc, "`_Global_` identifier `%s` does not name a module-level variable", exp.ident.toChars());
+                return setError();
+            }
+            if (!s.toAlias().isVarDeclaration())
+            {
+                error(exp.loc, "`_Global_` identifier `%s` is not a variable", exp.ident.toChars());
+                return setError();
+            }
+        }
+        else
+            s = sc.search(exp.loc, exp.ident, scopesym);
         if (s)
         {
             if (s.errors)

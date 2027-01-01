@@ -1463,9 +1463,26 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 args ~= token.ustring[0 .. token.len].idup;
                 nextToken();
             }
+            else if (token.value == TOK.true_ || token.value == TOK.false_)
+            {
+                args ~= token.value == TOK.true_ ? "1" : "0";
+                nextToken();
+            }
+            else if (token.value == TOK.int32Literal ||
+                     token.value == TOK.uns32Literal ||
+                     token.value == TOK.int64Literal ||
+                     token.value == TOK.uns64Literal)
+            {
+                const v = token.unsvalue;
+                char[32] buf;
+                const n = snprintf(buf.ptr, buf.length, "%llu",
+                    cast(ulong) v);
+                args ~= buf[0 .. n].idup;
+                nextToken();
+            }
             else
             {
-                error(token.loc, "expected string literal argument in D++ attribute");
+                error(token.loc, "expected string, integer, or bool literal argument in D++ attribute");
                 int depth = 0;
                 while (token.value != TOK.endOfFile)
                 {
@@ -1504,7 +1521,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             !dppBuiltinAttrName(token.ident.toString(), canonical))
             return false;
         const loc = token.loc;
-        const rawName = token.ident.toString();
+        const rawName = token.ident.toString().idup;
         nextToken(); // consume name
         string[] args;
         if (token.value == TOK.leftParenthesis)
@@ -1518,7 +1535,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         else if (canonical == "llvmattr")
         {
             if (args.length < 1 || args.length > 2)
-                error(loc, "`__llvmattribute__` expects one or two string arguments");
+                error(loc, "`__llvmattribute__` expects one or two literal arguments");
         }
         else if (args.length != 0)
         {
@@ -1529,7 +1546,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         string a2 = args.length > 1 ? args[1] : null;
         if (udas is null)
             udas = new AST.Expressions();
-        auto marker = dppMakeBuiltinAttrMarker(canonical, a1, a2);
+        auto marker = dppMakeBuiltinAttrMarker(rawName, canonical, a1, a2);
         udas.push(new AST.StringExp(loc, cast(const(void)[]) marker));
         return true;
     }
@@ -1634,7 +1651,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                         error(v.loc, "`_Global_` variable initializer must be an expression");
                         continue;
                     }
-                    auto lhs = new AST.IdentifierExp(v.loc, v.ident);
+                    auto aliasIdent = Identifier.idPool("__dpp_global_alias__:" ~ v.ident.toString());
+                    auto lhs = new AST.IdentifierExp(v.loc, aliasIdent);
                     auto assign = new AST.AssignExp(v.loc, lhs, ei.exp);
                     stmts.push(new AST.ExpStatement(v.loc, assign));
                 }
@@ -6528,7 +6546,16 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             {
                 string canonical;
                 if (dppBuiltinAttrName(token.ident.toString(), canonical))
+                {
+                    if (canonical == "global" && peekNext() == TOK.semicolon)
+                    {
+                        nextToken();
+                        nextToken();
+                        s = new AST.ExpStatement(loc, cast(AST.Expression) null);
+                        break;
+                    }
                     goto Ldeclaration;
+                }
                 /* A leading identifier can be a declaration, label, or expression.
                  * The easiest case to check first is label:
                  */
