@@ -47,4 +47,46 @@ expect_error noalias_nonpointer_error
 expect_error nonnull_nonpointer_error
 expect_error inline_conflict_error
 
+
+(cd "$TMP" && "$LDC" -output-ll -c "$ROOT/tests/dpp_attrs/global_binding.d") >"$TMP/gb.out" 2>&1
+GB="$TMP/global_binding.ll"
+test -f "$GB" || { cat "$TMP/gb.out"; exit 1; }
+test "$(grep -c 'store i32 9, ptr @_D14global_binding1gi' "$GB")" -eq 1 || { echo "FAIL global shadow"; cat "$GB" | grep 'store i32'; exit 1; }
+test "$(grep -c 'store i32 11, ptr @_D14global_binding1gi' "$GB")" -eq 1 || { echo "FAIL global template"; exit 1; }
+if grep -q 'store i32 9, ptr %g' "$GB" || grep -q 'store i32 11, ptr %g' "$GB"; then
+    echo "FAIL global local store"; exit 1
+fi
+
+(cd "$TMP" && "$LDC" -wi -output-ll -c "$ROOT/tests/dpp_attrs/attrs_more.d") >"$TMP/more.out" 2>&1
+MORE="$TMP/attrs_more.ll"
+test -f "$MORE" || { cat "$TMP/more.out"; exit 1; }
+grep -q 'load ptr, ptr @_D10attrs_more2gpPi.*!nonnull' "$MORE" || { echo "FAIL global nonnull metadata"; exit 1; }
+test "$(grep -c 'separate_storage' "$MORE")" -ge 6 || { echo "FAIL restrict separate_storage"; exit 1; }
+test "$(grep -c 'Warning: ignoring value of type' "$TMP/more.out")" -eq 3 || { echo "FAIL type nodiscard count"; cat "$TMP/more.out"; exit 1; }
+grep -q 'marked `nodiscard`: why' "$TMP/more.out" || { echo "FAIL type nodiscard reason"; cat "$TMP/more.out"; exit 1; }
+
+(cd "$TMP" && "$LDC" -wi -output-ll -c "$ROOT/tests/dpp_attrs/attrs_spoof.d") >"$TMP/spoof.out" 2>&1
+SPOOF="$TMP/attrs_spoof.ll"
+test -f "$SPOOF" || { cat "$TMP/spoof.out"; exit 1; }
+if grep -q 'alwaysinline' "$SPOOF"; then echo "FAIL spoof alwaysinline"; exit 1; fi
+grep -q 'marked `_Dlangplus_noDiscard_`: reason with' "$TMP/spoof.out" || { echo "FAIL marker separator/raw name"; cat "$TMP/spoof.out"; exit 1; }
+
+(cd "$TMP" && "$LDC" -output-ll -c "$ROOT/tests/dpp_attrs/llvmattr_valid.d") >"$TMP/lav.out" 2>&1
+LAV="$TMP/llvmattr_valid.ll"
+test -f "$LAV" || { cat "$TMP/lav.out"; exit 1; }
+grep -q 'nounwind memory(none)' "$LAV" || { echo "FAIL llvmattr fn attrs"; exit 1; }
+grep -q '"target-cpu"="skylake"' "$LAV" || { echo "FAIL llvmattr target-cpu"; exit 1; }
+grep -q 'ptr nonnull align 16 %p_arg' "$LAV" || { echo "FAIL llvmattr param attrs"; exit 1; }
+
+expect_error llvmattr_unknown_error
+grep -q 'unknown LLVM attribute' "$TMP/llvmattr_unknown_error.log" || { cat "$TMP/llvmattr_unknown_error.log"; exit 1; }
+expect_error llvmattr_location_error
+grep -q 'not valid on parameters' "$TMP/llvmattr_location_error.log" || { cat "$TMP/llvmattr_location_error.log"; exit 1; }
+expect_error llvmattr_align_error
+grep -q 'positive power-of-two' "$TMP/llvmattr_align_error.log" || { cat "$TMP/llvmattr_align_error.log"; exit 1; }
+expect_error llvmattr_memory_error
+grep -q 'invalid `memory` value' "$TMP/llvmattr_memory_error.log" || { cat "$TMP/llvmattr_memory_error.log"; exit 1; }
+expect_error global_missing_error
+grep -q 'does not name a module-level variable' "$TMP/global_missing_error.log" || { cat "$TMP/global_missing_error.log"; exit 1; }
+
 echo "PASS D++ attribute tests"
