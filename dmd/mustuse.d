@@ -16,7 +16,7 @@ import dmd.errors;
 import dmd.expression;
 import dmd.identifier;
 import dmd.location;
-import dmd.dppmodules : dppHasBuiltinAttr, dppGetBuiltinAttrArg;
+import dmd.dppmodules : dppHasBuiltinAttr, dppGetBuiltinAttrArg, dppGetBuiltinAttrRawName;
 
 /**
  * Check whether discarding an expression would violate the requirements of
@@ -34,6 +34,7 @@ bool checkMustUse(Expression e, Scope* sc)
     import dmd.typesem : toDsymbol;
 
     assert(e.type);
+    bool warned = false;
     if (auto ce = e.isCallExp())
     {
         if (auto f = ce.f)
@@ -41,13 +42,42 @@ bool checkMustUse(Expression e, Scope* sc)
             if (dppHasBuiltinAttr(f, "nodiscard"))
             {
                 string reason;
+                string rawName;
                 dppGetBuiltinAttrArg(f, "nodiscard", reason);
+                dppGetBuiltinAttrRawName(f, "nodiscard", rawName);
+                if (!rawName.length)
+                    rawName = "_Dlangplus_noDiscard_";
                 if (reason.length)
-                    warning(e.loc, "ignoring return value of `%s`, marked `_Dlangplus_noDiscard_`: %.*s; prepend `cast(void)` if intentional",
-                        f.toPrettyChars(), cast(int)reason.length, reason.ptr);
+                    warning(e.loc, "ignoring return value of `%s`, marked `%.*s`: %.*s; prepend `cast(void)` if intentional",
+                        f.toPrettyChars(), cast(int)rawName.length, rawName.ptr,
+                        cast(int)reason.length, reason.ptr);
                 else
-                    warning(e.loc, "ignoring return value of `%s`, marked `_Dlangplus_noDiscard_`; prepend `cast(void)` if intentional",
-                        f.toPrettyChars());
+                    warning(e.loc, "ignoring return value of `%s`, marked `%.*s`; prepend `cast(void)` if intentional",
+                        f.toPrettyChars(), cast(int)rawName.length, rawName.ptr);
+                warned = true;
+            }
+        }
+    }
+    if (!warned && !isAssignment(e) && !isIncrementOrDecrement(e))
+    {
+        if (auto sym = e.type.toDsymbol(sc))
+        {
+            if ((sym.isStructDeclaration() || sym.isClassDeclaration() ||
+                 sym.isEnumDeclaration()) && dppHasBuiltinAttr(sym, "nodiscard"))
+            {
+                string reason;
+                string rawName;
+                dppGetBuiltinAttrArg(sym, "nodiscard", reason);
+                dppGetBuiltinAttrRawName(sym, "nodiscard", rawName);
+                if (!rawName.length)
+                    rawName = "_Dlangplus_noDiscard_";
+                if (reason.length)
+                    warning(e.loc, "ignoring value of type `%s`, marked `%.*s`: %.*s; prepend `cast(void)` if intentional",
+                        e.type.toPrettyChars(true), cast(int)rawName.length, rawName.ptr,
+                        cast(int)reason.length, reason.ptr);
+                else
+                    warning(e.loc, "ignoring value of type `%s`, marked `%.*s`; prepend `cast(void)` if intentional",
+                        e.type.toPrettyChars(true), cast(int)rawName.length, rawName.ptr);
             }
         }
     }
