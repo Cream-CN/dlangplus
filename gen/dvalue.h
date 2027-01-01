@@ -163,6 +163,9 @@ public:
   /// The alignment the pointer is guaranteed to have, 1 if unknown.
   const unsigned alignment;
 
+  /// D++ `_Dlangplus_unnull_`: attach LLVM `!nonnull` to loads.
+  bool dppNonnull = false;
+
   DLValue(Type *t, llvm::Value *v, unsigned alignment = 1);
 
   DRValue *getRVal() override;

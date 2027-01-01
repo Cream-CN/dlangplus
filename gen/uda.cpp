@@ -15,10 +15,14 @@
 #include "ir/irfunction.h"
 #include "ir/irvar.h"
 #include "llvm/ADT/StringExtras.h"
+#include "llvm/IR/Attributes.h"
+#include "llvm/Support/MathExtras.h"
 #include "llvm/ADT/StringSwitch.h"
-#include <stdio.h>
+#include <cstddef>
+#include <cstdio>
 
 using namespace dmd;
+
 
 namespace {
 
@@ -86,35 +90,101 @@ void checkStructElems(StructLiteralExp *sle, ArrayParam<Type *> elemTypes) {
 
 struct DppAttr {
   Loc loc;
+  std::string rawName;
   std::string kind;
   std::string arg1;
   std::string arg2;
 };
 
-/// Decode a D++ builtin attribute marker string (`__dlangplus_attr__:kind...`).
+/// Decode a runtime-nonce, length-prefixed D++ builtin attribute marker.
 bool decodeDppAttr(Expression *attr, DppAttr &out) {
   auto se = attr->isStringExp();
   if (!se || se->sz != 1 || !se->string)
     return false;
+  static constexpr llvm::StringLiteral kPrefix("__dlangplus_attr_v2__:");
   llvm::StringRef value(static_cast<const char *>(se->string), se->len);
-  if (!value.consume_front("__dlangplus_attr__:"))
+  if (!value.consume_front(kPrefix))
+    return false;
+
+  auto readField = [&value](llvm::StringRef &field) -> bool {
+    size_t n = 0;
+    size_t digits = 0;
+    while (!value.empty() && value.front() >= '0' && value.front() <= '9') {
+      if (digits >= 18)
+        return false;
+      n = n * 10 + static_cast<size_t>(value.front() - '0');
+      value = value.drop_front();
+      ++digits;
+    }
+    if (digits == 0 || value.empty() || value.front() != ':')
+      return false;
+    value = value.drop_front();
+    if (n > value.size())
+      return false;
+    field = value.substr(0, n);
+    value = value.drop_front(n);
+    return true;
+  };
+
+  llvm::StringRef raw, kind, arg1, arg2;
+  if (!readField(raw) || !readField(kind) || !readField(arg1) ||
+      !readField(arg2) || !value.empty())
     return false;
   out.loc = attr->loc;
-  auto sep = value.find('\x1f');
-  if (sep == llvm::StringRef::npos) {
-    out.kind = value.str();
-    return true;
-  }
-  out.kind = value.substr(0, sep).str();
-  value = value.drop_front(sep + 1);
-  sep = value.find('\x1f');
-  if (sep == llvm::StringRef::npos) {
-    out.arg1 = value.str();
-    return true;
-  }
-  out.arg1 = value.substr(0, sep).str();
-  out.arg2 = value.drop_front(sep + 1).str();
+  out.rawName = raw.str();
+  out.kind = kind.str();
+  out.arg1 = arg1.str();
+  out.arg2 = arg2.str();
   return true;
+}
+
+bool dppParseUnsigned(llvm::StringRef text, uint64_t &out) {
+  if (text.empty())
+    return false;
+  uint64_t value = 0;
+  for (char c : text) {
+    if (c < '0' || c > '9')
+      return false;
+    const uint64_t digit = static_cast<uint64_t>(c - '0');
+    if (value > (UINT64_MAX - digit) / 10)
+      return false;
+    value = value * 10 + digit;
+  }
+  out = value;
+  return true;
+}
+
+bool dppIsAllowedStringAttr(llvm::StringRef key) {
+  return key == "target-cpu" || key == "target-features" ||
+         key == "tune-cpu" || key == "frame-pointer" ||
+         key == "stack-protector" || key == "stack-protector-buffer-size" ||
+         key == "no-jump-tables" || key == "patchable-function" ||
+         key == "function-return" || key == "warn-stack-size" ||
+         key == "instrument-function-entry" ||
+         key == "instrument-function-exit" || key == "probe-stack" ||
+         key == "stack-probe-size" || key == "disable-tail-calls" ||
+         key == "split-stack" || key == "implicit-section-name";
+}
+
+bool dppParseMemoryEffects(llvm::StringRef value,
+                           llvm::MemoryEffects &effects) {
+  if (value == "none") {
+    effects = llvm::MemoryEffects::none();
+    return true;
+  }
+  if (value == "read") {
+    effects = llvm::MemoryEffects::readOnly();
+    return true;
+  }
+  if (value == "write") {
+    effects = llvm::MemoryEffects::writeOnly();
+    return true;
+  }
+  if (value == "readwrite" || value == "unknown" || value == "modref") {
+    effects = llvm::MemoryEffects::unknown();
+    return true;
+  }
+  return false;
 }
 
 void applyLLVMAttrValue(llvm::StringRef key, llvm::StringRef value,
@@ -129,6 +199,120 @@ void applyLLVMAttrValue(llvm::StringRef key, llvm::StringRef value,
   } else {
     attrs.addAttribute(key, value);
   }
+}
+
+bool applyDppLLVMAttrValue(llvm::StringRef key, llvm::StringRef value,
+                           llvm::AttrBuilder &attrs, bool isParam, Loc loc) {
+  if (key.empty()) {
+    error(loc, "`__llvmattribute__` requires a non-empty attribute name");
+    return false;
+  }
+  if (key == "memory") {
+    llvm::MemoryEffects effects = llvm::MemoryEffects::none();
+    if (!dppParseMemoryEffects(value, effects)) {
+      error(loc,
+            "`__llvmattribute__`: invalid `memory` value `%.*s`; expected "
+            "one of none, read, write, readwrite",
+            static_cast<int>(value.size()), value.data());
+      return false;
+    }
+    if (isParam) {
+      error(loc, "`__llvmattribute__`: `memory` is not a valid parameter attribute");
+      return false;
+    }
+    attrs.addMemoryAttr(effects);
+    return true;
+  }
+
+  const auto kind = llvm::Attribute::getAttrKindFromName(key);
+  if (kind == llvm::Attribute::None) {
+    if (dppIsAllowedStringAttr(key)) {
+      if (value.empty()) {
+        error(loc, "`__llvmattribute__`: string attribute `%.*s` requires a value",
+              static_cast<int>(key.size()), key.data());
+        return false;
+      }
+      if (isParam) {
+        error(loc, "`__llvmattribute__`: string attribute `%.*s` is only valid on functions",
+              static_cast<int>(key.size()), key.data());
+        return false;
+      }
+      attrs.addAttribute(key, value);
+      return true;
+    }
+    error(loc, "`__llvmattribute__`: unknown LLVM attribute `%.*s`",
+          static_cast<int>(key.size()), key.data());
+    return false;
+  }
+
+  if (isParam) {
+    if (!llvm::Attribute::canUseAsParamAttr(kind)) {
+      error(loc, "`__llvmattribute__`: `%.*s` is not valid on parameters",
+            static_cast<int>(key.size()), key.data());
+      return false;
+    }
+  } else if (!llvm::Attribute::canUseAsFnAttr(kind)) {
+    error(loc, "`__llvmattribute__`: `%.*s` is not valid on functions",
+          static_cast<int>(key.size()), key.data());
+    return false;
+  }
+  if (llvm::Attribute::isTypeAttrKind(kind)) {
+    error(loc,
+          "`__llvmattribute__`: type attribute `%.*s` is not supported by the string interface",
+          static_cast<int>(key.size()), key.data());
+    return false;
+  }
+
+  switch (kind) {
+  case llvm::Attribute::Alignment: {
+    uint64_t n = 0;
+    if (!dppParseUnsigned(value, n) || n == 0 || !llvm::isPowerOf2_64(n)) {
+      error(loc, "`__llvmattribute__`: `align` requires a positive power-of-two integer");
+      return false;
+    }
+    attrs.addAlignmentAttr(llvm::Align(n));
+    return true;
+  }
+  case llvm::Attribute::StackAlignment: {
+    uint64_t n = 0;
+    if (!dppParseUnsigned(value, n) || n == 0 || !llvm::isPowerOf2_64(n)) {
+      error(loc, "`__llvmattribute__`: `alignstack` requires a positive power-of-two integer");
+      return false;
+    }
+    attrs.addStackAlignmentAttr(llvm::Align(n));
+    return true;
+  }
+  case llvm::Attribute::Dereferenceable:
+  case llvm::Attribute::DereferenceableOrNull: {
+    uint64_t n = 0;
+    if (!dppParseUnsigned(value, n)) {
+      error(loc, "`__llvmattribute__`: `%.*s` requires a non-negative integer",
+            static_cast<int>(key.size()), key.data());
+      return false;
+    }
+    if (kind == llvm::Attribute::Dereferenceable)
+      attrs.addDereferenceableAttr(n);
+    else
+      attrs.addDereferenceableOrNullAttr(n);
+    return true;
+  }
+  case llvm::Attribute::AllocSize:
+  case llvm::Attribute::VScaleRange: {
+    error(loc, "`__llvmattribute__`: integer attribute `%.*s` is not supported yet",
+          static_cast<int>(key.size()), key.data());
+    return false;
+  }
+  default:
+    break;
+  }
+
+  if (!value.empty()) {
+    error(loc, "`__llvmattribute__`: attribute `%.*s` does not accept a value",
+          static_cast<int>(key.size()), key.data());
+    return false;
+  }
+  attrs.addAttribute(kind);
+  return true;
 }
 
 /// Returns the StructLiteralExp magic attribute with identifier `id` from
@@ -508,6 +692,21 @@ bool parseCallingConvention(llvm::StringRef name,
 
 } // anonymous namespace
 
+bool hasDppBuiltinAttr(Dsymbol *sym, const char *kind) {
+  if (!sym || !sym->userAttribDecl())
+    return false;
+  Expressions *attrs = getAttributes(sym->userAttribDecl());
+  if (!attrs)
+    return false;
+  expandTuples(attrs);
+  for (auto &attr : *attrs) {
+    DppAttr dpp;
+    if (decodeDppAttr(attr, dpp) && dpp.kind == kind)
+      return true;
+  }
+  return false;
+}
+
 void applyVarDeclUDAs(VarDeclaration *decl, llvm::GlobalVariable *gvar) {
   if (!decl->userAttribDecl())
     return;
@@ -592,10 +791,18 @@ void applyLocalVarUDAs(VarDeclaration *decl, llvm::Value *storage) {
           llvm::cast<llvm::PointerType>(ptr->getType()));
       auto *cmp = gIR->ir->CreateICmpNE(ptr, nullPtr);
       gIR->ir->CreateCall(GET_INTRINSIC_DECL(assume, {}), {cmp});
+    } else if (dpp.kind == "restrict") {
+      LLValue *ptr = DtoLoad(getOpaquePtrType(), storage, ".dpp.restrict");
+      auto *irFunc = gIR->func();
+      auto *assumeFn = GET_INTRINSIC_DECL(assume, {});
+      auto *trueVal = llvm::ConstantInt::getTrue(gIR->context());
+      for (auto *other : irFunc->dppRestrictPtrs) {
+        LLValue *ptrs[] = {ptr, other};
+        llvm::OperandBundleDef ob("separate_storage", ptrs);
+        gIR->ir->CreateCall(assumeFn, {trueVal}, {ob});
+      }
+      irFunc->dppRestrictPtrs.push_back(ptr);
     }
-    // Local `restrict` is accepted for source compatibility; LLVM's NoAlias/
-    // separate_storage lowering requires at least two pointer values and is
-    // currently emitted for parameters.
   }
 }
 
@@ -635,8 +842,9 @@ void applyFuncDeclUDAs(FuncDeclaration *decl, IrFunction *irFunc) {
             error(dpp.loc, "`__llvmattribute__` requires a non-empty attribute name");
           } else {
             llvm::AttrBuilder llvmAttrs(getGlobalContext());
-            applyLLVMAttrValue(dpp.arg1, dpp.arg2, llvmAttrs);
-            func->addFnAttrs(llvmAttrs);
+            if (applyDppLLVMAttrValue(dpp.arg1, dpp.arg2, llvmAttrs, false,
+                                      dpp.loc))
+              func->addFnAttrs(llvmAttrs);
           }
         } else if (dpp.kind == "nodiscard" || dpp.kind == "global" ||
                    dpp.kind == "packed" || dpp.kind == "nonnull" ||
@@ -742,7 +950,8 @@ void applyFuncDeclUDAs(FuncDeclaration *decl, IrFunction *irFunc) {
             if (param->type->toBasetype()->ty == TY::Tarray)
               arg->isRestrictSlice = true;
           } else {
-            applyLLVMAttrValue(dpp.arg1, dpp.arg2, arg->attrs);
+            applyDppLLVMAttrValue(dpp.arg1, dpp.arg2, arg->attrs, true,
+                                  dpp.loc);
           }
         } else if (dpp.kind == "nodiscard" || dpp.kind == "global" ||
                    dpp.kind == "packed" || dpp.kind == "inline" ||

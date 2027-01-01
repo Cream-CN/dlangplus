@@ -26,6 +26,8 @@ class GlobalVariable;
 class Value;
 }
 
+bool hasDppBuiltinAttr(Dsymbol *sym, const char *kind);
+
 void applyFuncDeclUDAs(FuncDeclaration *decl, IrFunction *irFunc);
 void applyVarDeclUDAs(VarDeclaration *decl, llvm::GlobalVariable *gvar);
 void applyLocalVarUDAs(VarDeclaration *decl, llvm::Value *storage);

@@ -19,6 +19,7 @@
 #include "gen/llvm.h"
 #include "ir/irfuncty.h"
 #include <stack>
+#include <vector>
 
 class FuncDeclaration;
 class TypeFunction;
@@ -87,6 +88,9 @@ struct IrFunction {
 
   /// target features was overriden by attributes
   bool targetFeaturesOverridden = false;
+
+  /// Pointer values known to be distinct for D++ restrict lowering.
+  std::vector<llvm::Value *> dppRestrictPtrs;
 
   /// This functions was marked for dynamic compilation
   bool dynamicCompile = false;

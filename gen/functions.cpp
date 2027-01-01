@@ -846,27 +846,37 @@ void defineParameters(IrFuncTy &irFty, VarDeclarations &parameters) {
   }
 }
 
-// For @restrict slice parameters, emit llvm.assume["separate_storage"]
-// to indicate the slice data pointers do not alias.
+// For @restrict slice/pointer parameters and D++ `_Dlangplus_RestrictPoint_`
+// parameters/locals, emit llvm.assume["separate_storage"] between every
+// restricted pointer pair in the function.
 void emitRestrictSeparateStorage(FuncDeclaration *fd, IrFuncTy &irFty) {
-  llvm::SmallVector<LLValue *, 4> restrictPtrs;
+  auto &restrictPtrs = gIR->func()->dppRestrictPtrs;
+  restrictPtrs.clear();
 
   auto &args = irFty.args;
   for (auto *arg : args) {
-    if (!arg->isRestrictSlice)
+    if (!fd->parameters)
       continue;
-
     auto paramIdx = arg->parametersIdx;
     if (paramIdx >= fd->parameters->length)
       continue;
     auto param = (*fd->parameters)[paramIdx];
-
     auto *irparam = getIrParameter(param);
-    LLValue *allocaVal = irparam->value;
-    LLValue *ptrGEP = DtoGEP(DtoType(param->type->toBasetype()),
-                             allocaVal, 0, 1, ".restrict.ptr.gep");
-    LLValue *ptr = DtoLoad(getOpaquePtrType(), ptrGEP, ".restrict.ptr");
-    restrictPtrs.push_back(ptr);
+    if (!irparam || !irparam->value)
+      continue;
+
+    if (arg->isRestrictSlice) {
+      LLValue *allocaVal = irparam->value;
+      LLValue *ptrGEP = DtoGEP(DtoType(param->type->toBasetype()),
+                               allocaVal, 0, 1, ".restrict.ptr.gep");
+      LLValue *ptr = DtoLoad(getOpaquePtrType(), ptrGEP, ".restrict.ptr");
+      restrictPtrs.push_back(ptr);
+    } else if (arg->ltype && arg->ltype->isPointerTy() && !arg->byref &&
+               hasDppBuiltinAttr(param, "restrict")) {
+      LLValue *ptr = DtoLoad(getOpaquePtrType(), irparam->value,
+                             ".restrict.ptr");
+      restrictPtrs.push_back(ptr);
+    }
   }
 
   if (restrictPtrs.size() < 2)

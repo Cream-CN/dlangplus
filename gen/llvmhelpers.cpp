@@ -1916,5 +1916,8 @@ DValue *makeVarDValue(Type *type, VarDeclaration *vd, llvm::Value *storage) {
   if (isSpecialRefVar(vd))
     return new DSpecialRefValue(type, val);
 
-  return new DLValue(type, val);
+  auto *dlv = new DLValue(type, val);
+  if (hasDppBuiltinAttr(vd, "nonnull"))
+    dlv->dppNonnull = true;
+  return dlv;
 }

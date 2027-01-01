@@ -132,6 +132,11 @@ DRValue *DLValue::getRVal() {
   }
 
   LLValue *rval = DtoLoad(DtoMemType(type), val);
+  if (dppNonnull) {
+    if (auto *load = llvm::dyn_cast<llvm::LoadInst>(rval))
+      load->setMetadata(llvm::LLVMContext::MD_nonnull,
+                        llvm::MDNode::get(gIR->context(), {}));
+  }
 
   const auto ty = type->toBasetype()->ty;
   if (ty == TY::Tbool) {
