@@ -28,6 +28,7 @@ import dmd.ctorflow;
 import dmd.dcast;
 import dmd.dclass;
 import dmd.declaration;
+import dmd.dppcontracts : dppCheckConstantContracts;
 import dmd.denum;
 import dmd.dimport;
 import dmd.dinterpret;
@@ -1083,6 +1084,8 @@ private extern(C++) final class Semantic3Visitor : Visitor
                 // BUG: need to disallow returns
                 // BUG: verify that all in and ref parameters are read
                 freq = freq.statementSemantic(sc2);
+                if (!global.params.dppLegacyD && global.params.useIn != CHECKENABLE.off)
+                    dppCheckConstantContracts(freq, "in");
 
                 const blockExit = freq.blockExit(funcdecl, null);
                 if (blockExit & BE.throw_)
@@ -1127,6 +1130,8 @@ private extern(C++) final class Semantic3Visitor : Visitor
                     funcdecl.buildResultVar(scout, f.next);
 
                 fens = fens.statementSemantic(sc2);
+                if (!global.params.dppLegacyD && global.params.useOut != CHECKENABLE.off)
+                    dppCheckConstantContracts(fens, "out");
 
                 const blockExit = fens.blockExit(funcdecl, null);
                 if (blockExit & BE.throw_)
