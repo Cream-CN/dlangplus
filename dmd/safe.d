@@ -481,6 +481,12 @@ bool setUnsafe(Scope* sc, bool gag, Loc loc, VarDeclaration scopeVar,
     if (sc.debug_) // debug {} scopes are permissive
         return false;
 
+    // D++ scoped trust: `@trusted { ... }` locally opts out of @safe checks
+    // in the same way a @trusted function does, without trusting the rest of
+    // the enclosing function.
+    if (sc.stc & STC.trusted)
+        return false;
+
     if (!sc.func)
     {
         if (sc.varDecl)
@@ -555,6 +561,8 @@ bool setUnsafePreview(Scope* sc, FeatureState fs, bool gag, Loc loc, VarDeclarat
 {
     //printf("setUnsafePreview() fs:%d %s\n", fs, fmt);
     assert(format);
+    if (sc && (sc.stc & STC.trusted))
+        return false;
     with (FeatureState) final switch (fs)
     {
       case disabled:

@@ -3396,6 +3396,8 @@ private bool checkImpure(Scope* sc, Loc loc, const(char)* fmt, RootObject arg0)
 private bool checkSafety(FuncDeclaration f, ref Loc loc, Scope* sc, Expressions* arguments)
 {
     //printf("checkSafety() %s\n", f.toChars());
+    if (sc.stc & STC.trusted)
+        return false; // D++ scoped @trusted block
     if (sc.func == f)
         return false;
     if (sc.intypeof == 1)
