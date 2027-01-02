@@ -73,6 +73,16 @@ implements the following subset:
   operation and calls no `@usegc` function.
 - `gcNew!T(args)` (explicit GC allocation, itself `@usegc`) and
   `allocNew!T(alloc, args)` (explicit allocator entry point).
+- Scoped `@trusted { ... }` / `@trusted("reason") { ... }` blocks inside
+  `@safe` functions temporarily opt out of `@safe` checks (for example to call
+  a `@system` function), without affecting the surrounding `@safe` code.
+- Predefined version identifiers: `Dpp` is defined in default D++ mode, and
+  `DppTransition` is additionally defined with `-transition`. `-legacy-d`
+  restores legacy D behavior and suppresses both identifiers.
+- Compile-time contract diagnostics: `in` / `out` contract conditions that
+  fold to a constant false value are rejected at compile time, including when
+  contracts are kept enabled under `-release` with `-contracts=release`.
+  `-legacy-d` disables this diagnostic.
 - `@pure-safe` (implies `pure` and `@safe`) and `@trusted("reason")` (the
   reason must be a non-empty string literal). `@pure-safe` functions are
   checked for the full no-allocation contract: GC allocations (`new`, GC
