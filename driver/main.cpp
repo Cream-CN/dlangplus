@@ -1132,6 +1132,13 @@ void registerPredefinedVersions() {
 
   registerPredefinedTargetVersions();
 
+  if (!global.params.dppLegacyD) {
+    VersionCondition::addPredefinedGlobalIdent("Dpp");
+  }
+  if (!global.params.dppLegacyD && global.params.dppTransition) {
+    VersionCondition::addPredefinedGlobalIdent("DppTransition");
+  }
+
   // `D_ObjectiveC` is added by the dmd.objc.Supported ctor
 
   if (opts::enableDynamicCompile) {
